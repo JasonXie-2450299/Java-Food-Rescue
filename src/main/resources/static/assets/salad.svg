@@ -1,0 +1,325 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="300" viewBox="0 0 600 300">
+  <defs>
+    <radialGradient id="leaf" cx=".32" cy=".21" r=".88">
+      <stop offset="0.00" stop-color="#94c952" />
+      <stop offset="0.50" stop-color="#459348" />
+      <stop offset="1.00" stop-color="#1b673b" />
+    </radialGradient>
+    <radialGradient id="mint" cx=".32" cy=".21" r=".88">
+      <stop offset="0.00" stop-color="#bcdf66" />
+      <stop offset="0.50" stop-color="#87be42" />
+      <stop offset="1.00" stop-color="#45933a" />
+    </radialGradient>
+    <radialGradient id="berry" cx=".32" cy=".21" r=".88">
+      <stop offset="0.00" stop-color="#ff7b54" />
+      <stop offset="0.33" stop-color="#fb4131" />
+      <stop offset="0.67" stop-color="#d42626" />
+      <stop offset="1.00" stop-color="#9b1a2d" />
+    </radialGradient>
+    <radialGradient id="yolk" cx=".32" cy=".21" r=".88">
+      <stop offset="0.00" stop-color="#ffeb7c" />
+      <stop offset="0.50" stop-color="#ffba14" />
+      <stop offset="1.00" stop-color="#ef8713" />
+    </radialGradient>
+    <radialGradient id="white" cx=".32" cy=".21" r=".88">
+      <stop offset="0.00" stop-color="#fffef7" />
+      <stop offset="0.50" stop-color="#fff7de" />
+      <stop offset="1.00" stop-color="#f5dda9" />
+    </radialGradient>
+    <radialGradient id="bean" cx=".32" cy=".21" r=".88">
+      <stop offset="0.00" stop-color="#9d5833" />
+      <stop offset="0.50" stop-color="#73351b" />
+      <stop offset="1.00" stop-color="#4e2118" />
+    </radialGradient>
+    <linearGradient id="flat" x1=".25" y1="0" x2=".5" y2="1">
+      <stop offset="0.00" stop-color="#f8f2d8" />
+      <stop offset="0.50" stop-color="#dddbb9" />
+      <stop offset="1.00" stop-color="#c9ba8e" />
+    </linearGradient>
+    <g id="herb">
+      <path fill="#63a044" d="M0 0C-16 -25 -9 -49 12 -59Q29 -24 0 0" />
+      <path fill="#35763a" d="M0 0Q8 -39 12 -59Q23 -24 0 0" />
+      <path d="M-3 6Q7 -24 11 -49M4 -21L-4 -33M7 -35L0 -43" fill="none" stroke="#35763a" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+    </g>
+    <g id="basil">
+      <path fill="#3e9257" d="M0 0C-16 -25 -9 -49 12 -59Q29 -24 0 0" />
+      <path fill="#166141" d="M0 0Q8 -39 12 -59Q23 -24 0 0" />
+      <path d="M-3 6Q7 -24 11 -49M4 -21L-4 -33M7 -35L0 -43" fill="none" stroke="#166141" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+    </g>
+    <g id="shine">
+      <path fill="#fff9d6" d="M-10 0Q0 -1 0 -14Q1 -1 10 0Q0 1 0 14Q0 0 -10 0" />
+    </g>
+    <g id="tomato">
+      <ellipse cx="0" cy="1" rx="31" ry="29" fill="url(#berry)" />
+      <path fill="#af2529" d="M-27 12Q6 36 29 1Q24 23 9 27Q-15 35 -27 12" />
+      <ellipse cx="-13" cy="-7" rx="8" ry="3" fill="#ffad80" transform="rotate(-43 -13 -7)" />
+      <ellipse cx="-18" cy="1" rx="2" ry="2" fill="#ffcea0" />
+      <path fill="#2d783c" d="M3 -15L-15 -18L-4 -22L-10 -30L2 -25L8 -31L11 -24L23 -21L10 -19L12 -11Z" />
+      <path d="M5 -22L9 -33" fill="none" stroke="#245a32" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+    </g>
+    <g id="kale">
+      <path fill="url(#leaf)" d="M0 0Q-18 -15 -26 -30Q-34 -44 -22 -48Q-42 -68 -24 -73Q-41 -90 -24 -99Q-4 -104 -1 -86Q19 -92 19 -74Q32 -62 16 -53Q25 -42 12 -35Q23 -17 0 0" />
+      <path d="M1 0Q-2 -57 -15 -86M-3 -34L-19 -41M-5 -43L12 -58M-8 -60L-24 -70M-10 -65L1 -77" fill="none" stroke="#bce375" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+    </g>
+    <g id="egg">
+      <path fill="#dfbc7f" d="M-70 -8Q-67 -44 -20 -48C39 -68 85 -28 68 13Q66 52 10 57C-31 60 -89 39 -70 -8" />
+      <path fill="url(#white)" d="M-70 -13Q-67 -49 -20 -53C39 -73 85 -33 68 8Q66 47 10 52C-31 55 -89 34 -70 -13" />
+      <ellipse cx="1" cy="-1" rx="36" ry="32" fill="#ffde77" />
+      <ellipse cx="-1" cy="-6" rx="36" ry="31" fill="url(#yolk)" />
+      <ellipse cx="-16" cy="-20" rx="9" ry="4" fill="#fffac4" transform="rotate(-34 -16 -20)" />
+      <ellipse cx="-24" cy="-10" rx="2.2" ry="2.2" fill="#fffac4" />
+    </g>
+    <g id="sesame">
+      <ellipse cx="0" cy="0.3" rx="3.1" ry="1.7" fill="#47291e" />
+      <ellipse cx="-1" cy="-0.5" rx="1.5" ry="0.6" fill="#7c5038" />
+    </g>
+    <g id="cuke">
+      <ellipse cx="0" cy="6" rx="37" ry="37" fill="#256244" />
+      <ellipse cx="0" cy="0" rx="38" ry="38" fill="#3b9554" />
+      <ellipse cx="0" cy="0" rx="33" ry="33" fill="#c7de72" />
+      <ellipse cx="0" cy="0" rx="26" ry="26" fill="#eff39c" />
+      <g transform="translate(0 0)">
+        <path fill="#c3dc80" d="M0 -1Q-17 -14 -9 -21Q1 -28 10 -20Q17 -13 0 -1" />
+        <ellipse cx="-4" cy="-13" rx="2" ry="6" fill="#f4f3aa" transform="rotate(-12 -4 -13)" />
+        <ellipse cx="3" cy="-16" rx="2" ry="5" fill="#f4f3aa" transform="rotate(9 3 -16)" />
+      </g>
+      <g transform="translate(0 0) rotate(120)">
+        <path fill="#c3dc80" d="M0 -1Q-17 -14 -9 -21Q1 -28 10 -20Q17 -13 0 -1" />
+        <ellipse cx="-4" cy="-13" rx="2" ry="6" fill="#f4f3aa" transform="rotate(-12 -4 -13)" />
+        <ellipse cx="3" cy="-16" rx="2" ry="5" fill="#f4f3aa" transform="rotate(9 3 -16)" />
+      </g>
+      <g transform="translate(0 0) rotate(240)">
+        <path fill="#c3dc80" d="M0 -1Q-17 -14 -9 -21Q1 -28 10 -20Q17 -13 0 -1" />
+        <ellipse cx="-4" cy="-13" rx="2" ry="6" fill="#f4f3aa" transform="rotate(-12 -4 -13)" />
+        <ellipse cx="3" cy="-16" rx="2" ry="5" fill="#f4f3aa" transform="rotate(9 3 -16)" />
+      </g>
+    </g>
+    <g id="tomSlice">
+      <ellipse cx="0" cy="5" rx="33" ry="33" fill="#cf3021" />
+      <ellipse cx="0" cy="0" rx="34" ry="34" fill="#ff6240" />
+      <ellipse cx="0" cy="0" rx="29" ry="29" fill="#ffa77c" />
+      <g transform="translate(0 0)">
+        <path fill="#d53422" d="M1 -2L-18 -17Q0 -35 18 -18Z" />
+        <path fill="#f15a23" d="M0 -2L-11 -19Q3 -9 11 -20Z" />
+        <ellipse cx="-7" cy="-17" rx="2" ry="3" fill="#ffdd8a" transform="rotate(-34 -7 -17)" />
+        <ellipse cx="6" cy="-18" rx="1.6" ry="3" fill="#ffdf88" transform="rotate(30 6 -18)" />
+      </g>
+      <g transform="translate(0 0) rotate(90)">
+        <path fill="#d53422" d="M1 -2L-18 -17Q0 -35 18 -18Z" />
+        <path fill="#f15a23" d="M0 -2L-11 -19Q3 -9 11 -20Z" />
+        <ellipse cx="-7" cy="-17" rx="2" ry="3" fill="#ffdd8a" transform="rotate(-34 -7 -17)" />
+        <ellipse cx="6" cy="-18" rx="1.6" ry="3" fill="#ffdf88" transform="rotate(30 6 -18)" />
+      </g>
+      <g transform="translate(0 0) rotate(180)">
+        <path fill="#d53422" d="M1 -2L-18 -17Q0 -35 18 -18Z" />
+        <path fill="#f15a23" d="M0 -2L-11 -19Q3 -9 11 -20Z" />
+        <ellipse cx="-7" cy="-17" rx="2" ry="3" fill="#ffdd8a" transform="rotate(-34 -7 -17)" />
+        <ellipse cx="6" cy="-18" rx="1.6" ry="3" fill="#ffdf88" transform="rotate(30 6 -18)" />
+      </g>
+      <g transform="translate(0 0) rotate(270)">
+        <path fill="#d53422" d="M1 -2L-18 -17Q0 -35 18 -18Z" />
+        <path fill="#f15a23" d="M0 -2L-11 -19Q3 -9 11 -20Z" />
+        <ellipse cx="-7" cy="-17" rx="2" ry="3" fill="#ffdd8a" transform="rotate(-34 -7 -17)" />
+        <ellipse cx="6" cy="-18" rx="1.6" ry="3" fill="#ffdf88" transform="rotate(30 6 -18)" />
+      </g>
+    </g>
+    <g id="tofu">
+      <path fill="#e6be86" d="M-13 -9L3 -17L16 -9V9L0 15L-13 7Z" />
+      <path fill="#fff4cf" d="M-13 -9L3 -17L16 -9L0 -2Z" />
+      <path fill="#fffde8" d="M-13 -9L0 -2V15L-13 7Z" />
+    </g>
+    <pattern id="scheck" patternUnits="userSpaceOnUse" width="26" height="26">
+      <rect width="26" height="26" fill="#fff7d8" />
+      <path fill="#74a997" opacity=".42" d="M0 0H26V10H0Z" />
+      <path fill="#74a997" opacity=".42" d="M0 0H10V26H0Z" />
+    </pattern>
+    <filter id="paper" x="0" y="0" width="1" height="1">
+      <feTurbulence type="fractalNoise" baseFrequency=".63" numOctaves="3" stitchTiles="stitch" />
+      <feColorMatrix type="saturate" values="0" />
+    </filter>
+    <clipPath id="border">
+      <path d="M0 0H600V300H0Z" />
+    </clipPath>
+  </defs>
+  <rect x="0" y="0" width="600" height="300" rx="0" fill="#CDE5E1" />
+  <g transform="translate(5 5) scale(0.97 0.97)">
+    <g transform="translate(314 157) rotate(12) scale(1.08 0.98)">
+      <g opacity="0.1">
+        <rect x="-171" y="-81" width="346" height="179" rx="3" fill="#563d25" />
+      </g>
+      <rect x="-173" y="-86" width="342" height="178" rx="3" fill="#74a997" />
+      <rect x="-174" y="-90" width="342" height="178" rx="3" fill="url(#scheck)" />
+      <path d="M-165 78H162V-82M-164 76V-81H160" fill="none" stroke="#fff8de" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="3 5" />
+    </g>
+    <g transform="translate(315 157) rotate(-5) scale(1.02 1)">
+      <g opacity="0.14">
+        <ellipse cx="8" cy="68" rx="139" ry="51" fill="#80431c" />
+      </g>
+      <g opacity="0.12">
+        <ellipse cx="4" cy="65" rx="129.27" ry="47.43" fill="#793b16" />
+      </g>
+      <path fill="url(#flat)" d="M-178 -12Q-163 103 0 105Q159 104 178 -12Z" />
+      <path fill="#2b7663" d="M-163 36C-84 108 110 99 163 33Q114 121 -89 92Q-143 74 -163 36" />
+      <ellipse cx="0" cy="-6" rx="179" ry="83" fill="#fffbea" />
+      <ellipse cx="0" cy="-6" rx="168" ry="74" fill="#c7b887" />
+      <ellipse cx="0" cy="0" rx="165" ry="65" fill="#366e3b" />
+      <g transform="translate(0 -24) scale(1.02 0.71)">
+        <use href="#kale" />
+      </g>
+      <g transform="translate(40 -21) rotate(30) scale(1.02 0.71)">
+        <use href="#kale" />
+      </g>
+      <g transform="translate(70 -13) rotate(60) scale(1.02 0.71)">
+        <use href="#kale" />
+      </g>
+      <g transform="translate(82 -1) rotate(90) scale(1.02 0.71)">
+        <use href="#kale" />
+      </g>
+      <g transform="translate(73 11) rotate(120) scale(1.02 0.71)">
+        <use href="#kale" />
+      </g>
+      <g transform="translate(46 20) rotate(150) scale(1.02 0.71)">
+        <use href="#kale" />
+      </g>
+      <g transform="translate(7 24) rotate(180) scale(1.02 0.71)">
+        <use href="#kale" />
+      </g>
+      <g transform="translate(-34 22) rotate(210) scale(1.02 0.71)">
+        <use href="#kale" />
+      </g>
+      <g transform="translate(-66 14) rotate(240) scale(1.02 0.71)">
+        <use href="#kale" />
+      </g>
+      <g transform="translate(-81 3) rotate(270) scale(1.02 0.71)">
+        <use href="#kale" />
+      </g>
+      <g transform="translate(-76 -9) rotate(300) scale(1.02 0.71)">
+        <use href="#kale" />
+      </g>
+      <g transform="translate(-51 -19) rotate(330) scale(1.02 0.71)">
+        <use href="#kale" />
+      </g>
+      <g transform="translate(-96 -47) rotate(-13) scale(0.94 0.94)">
+        <use href="#tomato" />
+      </g>
+      <g transform="translate(-50 -56) rotate(17) scale(0.92 0.71)">
+        <use href="#cuke" />
+      </g>
+      <g transform="translate(-21 -47) rotate(20) scale(0.95 0.78)">
+        <use href="#cuke" />
+      </g>
+      <g transform="translate(107 -21) rotate(-28) scale(1 0.77)">
+        <use href="#tomSlice" />
+      </g>
+      <g transform="translate(-3 32) rotate(-21) scale(0.79 0.79)">
+        <use href="#tomato" />
+      </g>
+      <g transform="translate(-111 -8) rotate(-74) scale(0.87 0.87)">
+        <use href="#basil" />
+      </g>
+      <g transform="translate(-127 -6) rotate(-31) scale(0.71 0.71)">
+        <use href="#herb" />
+      </g>
+      <g transform="translate(54 -21) rotate(44) scale(1.09 0.95)">
+        <path fill="#315d2f" d="M-18 -60C-14 -80 23 -78 27 -54C35 -27 58 17 40 40C21 74 -39 66 -43 30Q-45 1 -18 -60" />
+        <path fill="url(#mint)" d="M-18 -64C-14 -84 23 -82 27 -58C35 -31 58 13 40 36C21 70 -39 62 -43 26Q-45 -3 -18 -64" />
+        <path fill="#e3e668" d="M-11 -56C-6 -74 14 -74 20 -50C30 -25 48 15 30 36C12 59 -28 50 -32 24Q-34 -3 -11 -56" />
+        <ellipse cx="3" cy="12" rx="27" ry="28" fill="url(#bean)" />
+        <ellipse cx="-6" cy="0" rx="8" ry="4" fill="#c88042" transform="rotate(-31 -6 0)" />
+      </g>
+      <g transform="translate(-65 -8) rotate(14) scale(0.64 0.64)">
+        <use href="#egg" />
+      </g>
+      <g transform="translate(-97 22) rotate(-17) scale(0.9 0.78)">
+        <use href="#cuke" />
+      </g>
+      <g transform="translate(-45 43) rotate(19) scale(1.05 0.79)">
+        <use href="#tomSlice" />
+      </g>
+      <g transform="translate(95 31) rotate(-14) scale(0.99 0.8)">
+        <use href="#cuke" />
+      </g>
+      <g transform="translate(119 22) rotate(8) scale(0.76 0.76)">
+        <use href="#tomato" />
+      </g>
+      <g transform="translate(-20 -20) rotate(10) scale(0.95 0.95)">
+        <use href="#tofu" />
+      </g>
+      <g transform="translate(87 -64) rotate(-16) scale(0.8 0.8)">
+        <use href="#tofu" />
+      </g>
+      <g transform="translate(44 40) rotate(-13) scale(0.93 0.93)">
+        <use href="#tofu" />
+      </g>
+      <g transform="translate(-115 -18) rotate(44) scale(0.72 0.72)">
+        <use href="#tofu" />
+      </g>
+      <g transform="translate(-133 11) rotate(20) scale(0.81 0.81)">
+        <use href="#tofu" />
+      </g>
+      <g transform="translate(23 38) rotate(176) scale(0.74 0.74)">
+        <use href="#herb" />
+      </g>
+      <g transform="translate(22 39) rotate(78) scale(0.9 0.9)">
+        <use href="#basil" />
+      </g>
+      <g transform="translate(85 22) rotate(115) scale(0.67 0.67)">
+        <use href="#sesame" />
+      </g>
+      <g transform="translate(-36 -2) rotate(12) scale(1.06 1.06)">
+        <use href="#sesame" />
+      </g>
+      <g transform="translate(67 -19) rotate(173) scale(0.68 0.68)">
+        <use href="#sesame" />
+      </g>
+      <g transform="translate(-83 -26) rotate(161) scale(0.99 0.99)">
+        <use href="#sesame" />
+      </g>
+      <g transform="translate(-29 30) rotate(151) scale(0.78 0.78)">
+        <use href="#sesame" />
+      </g>
+      <g transform="translate(9 47) rotate(28) scale(0.89 0.89)">
+        <use href="#sesame" />
+      </g>
+      <g transform="translate(-88 11) rotate(113) scale(1.13 1.13)">
+        <use href="#sesame" />
+      </g>
+      <g transform="translate(-54 -5) rotate(28) scale(0.95 0.95)">
+        <use href="#sesame" />
+      </g>
+      <g transform="translate(2 35) rotate(162) scale(0.71 0.71)">
+        <use href="#sesame" />
+      </g>
+      <g transform="translate(-74 11) rotate(129) scale(0.79 0.79)">
+        <use href="#sesame" />
+      </g>
+      <g transform="translate(-45 -14) rotate(68) scale(0.79 0.79)">
+        <use href="#sesame" />
+      </g>
+      <g transform="translate(90 14) rotate(13) scale(0.76 0.76)">
+        <use href="#sesame" />
+      </g>
+      <g transform="translate(14 -46) rotate(81) scale(1.02 1.02)">
+        <use href="#sesame" />
+      </g>
+      <g transform="translate(45 -35) rotate(107) scale(0.72 0.72)">
+        <use href="#sesame" />
+      </g>
+    </g>
+    <g transform="translate(500 83) rotate(14) scale(0.69 0.69)">
+      <use href="#herb" />
+    </g>
+    <g transform="translate(122 227) rotate(-91) scale(0.73 0.73)">
+      <use href="#basil" />
+    </g>
+    <g transform="translate(461 60) rotate(4) scale(1.3 1.3)">
+      <use href="#shine" />
+    </g>
+    <g transform="translate(140 93) scale(0.86 0.86)">
+      <use href="#shine" />
+    </g>
+  </g>
+  <g clip-path="url(#border)" opacity=".103" style="mix-blend-mode:multiply">
+    <path d="M0 0H600V300H0Z" filter="url(#paper)" />
+  </g>
+</svg>

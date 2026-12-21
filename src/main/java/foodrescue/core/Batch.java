@@ -1,0 +1,21 @@
+package foodrescue.core;
+
+import jakarta.persistence.*;
+import java.time.Instant;
+
+@Entity
+@Table(name="food_batches", indexes=@Index(name="idx_store_close", columnList="store_id,close_at"))
+public class Batch {
+    @Id @GeneratedValue(strategy=GenerationType.IDENTITY) public Long id;
+    @Column(nullable=false) public Long storeId;
+    @Column(nullable=false, length=50) public String title;
+    @Column(nullable=false, length=16) public String category;
+    @Column(nullable=false, length=300) public String description;
+    @Column(nullable=false, length=150) public String allergens;
+    public int priceCents;
+    public int originalPriceCents;
+    public int capacity;
+    @Column(nullable=false) public Instant closeAt;
+    @Column(nullable=false) public Instant pickupStart;
+    @Column(nullable=false) public Instant pickupEnd;
+}

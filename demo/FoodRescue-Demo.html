@@ -1,0 +1,397 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>FoodRescue · 余餐候补与取餐演示</title>
+<style>
+*{box-sizing:border-box} :root{--ink:#18382e;--deep:#103f31;--green:#176347;--soft:#e3f2e9;--line:#dce5dd;--sub:#536b60;--amber:#ffcf73;--paper:#f5f7f2}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:"Segoe UI","PingFang SC","Microsoft YaHei",Arial,sans-serif;font-size:14px;line-height:1.6;font-variant-numeric:tabular-nums}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;padding:0;transition:background .16s,box-shadow .16s}
+button:focus-visible,summary:focus-visible{outline:3px solid #df9321;outline-offset:4px}
+h1,h2,h3,p,ol{margin:0} header{background:#fff;border-bottom:1px solid var(--line)} .wrap{width:min(1120px,92%);margin:auto}
+.bar,.brand,.end,.intro,.clock,.head,.product,.person,.row,.price,.next,.actions,.stageTop,.inline{display:flex;align-items:center}
+.bar,.intro,.head,.row,.stageTop{justify-content:space-between}
+.bar{min-height:68px;gap:12px}.brand{gap:10px;font-size:22px;font-weight:750;letter-spacing:-.7px;color:var(--deep)}.end{gap:22px}
+.offline{color:var(--sub);font-size:13px}.offline:before{display:inline-block;content:"";background:#d69425;width:7px;height:7px;border-radius:50%;margin:0 8px 1px 0}
+.reset{display:flex;align-items:center;gap:6px;color:#365d4f;font-weight:600;padding:7px 12px;border:1px solid var(--line);border-radius:8px}
+.reset:hover{background:var(--paper)} .intro{gap:18px;padding:28px 0 24px}
+h1{font-size:clamp(26px,2.9vw,34px);line-height:1.35;letter-spacing:-.6px}.intro p{color:var(--sub);margin-top:5px}
+.clock{gap:12px;white-space:nowrap}.clock span{font-size:13px;color:var(--sub)}.clock strong{font-size:34px;line-height:1.1;letter-spacing:-.7px}
+.grid{display:grid;grid-template-columns:1.07fr 1fr;gap:20px}.card{background:#fff;border-radius:19px;border:1px solid var(--line);min-width:0;overflow:hidden}
+.stock{padding:24px}.product{gap:18px}.art{background:#fff0d2;border-radius:14px;width:104px;flex:none}
+.shop{font-size:13px;color:var(--sub);font-weight:500;letter-spacing:.5px}h2{font-size:21px;line-height:1.5}.price{gap:10px}.price b{font-size:22px;color:#a95217;line-height:1.4}
+del{color:#657c71;font-size:13px}.pay{font-size:12px;color:var(--sub);border-left:1px solid var(--line);padding-left:10px}
+.time{display:flex;gap:18px;align-items:center;margin:16px 0 18px;padding:10px 14px;background:#f4f7f3;border-radius:9px;color:var(--sub);font-size:13px}.time b{color:var(--ink);margin-left:5px;font-weight:600}
+.head{gap:10px;flex-wrap:wrap}.head h3,h3{font-size:16px;line-height:1.5}.count{color:var(--green);font-size:13px;font-weight:600}
+.row{gap:10px;min-height:55px;border-bottom:1px solid #eaf0eb}.row:last-child{border-bottom:0}.person{gap:10px;font-weight:600;flex:none}.avatar{display:grid;place-items:center;width:31px;height:31px;border-radius:50%;background:var(--soft);color:var(--green);font-size:14px}
+.row:nth-child(2) .avatar{color:#80551d;background:#f9ecd3}.row:nth-child(3) .avatar{color:#4e5d8b;background:#e9eefb}
+.note{color:var(--sub);font-size:13px;flex:1;text-align:right;margin-right:6px}
+.tag{font-size:12px;line-height:1.7;font-weight:600;min-width:68px;text-align:center;padding:3px 8px;border-radius:8px;background:#f0f3ef;color:#62716a}
+.RESERVED,.PICKED_UP{background:#d7f1e3;color:#135e40}.WAITING{background:#e9eefb;color:#3e5185}.OFFERED{background:#ffedc5;color:#805011}
+.inventory{font-size:13px;border-top:1px solid var(--line);padding-top:13px;display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--sub)}.inventory b{color:var(--ink);font-size:15px;margin-left:6px}
+.stage{display:flex;flex-direction:column;background:var(--deep);color:#fff;padding:26px 28px 24px;border:0}
+.stageTop{color:#c7e8da;letter-spacing:.4px;font-size:13px}.track{display:flex;gap:5px}.track i{width:18px;height:5px;background:#3e6758;border-radius:6px}.track i.on{background:var(--amber)}
+.stage h2{font-size:clamp(23px,2.1vw,28px);margin:22px 0 10px;line-height:1.4;letter-spacing:-.3px}
+.stage p{color:#d6e9df;line-height:1.8;font-size:15px}.next{margin-top:24px;font-weight:650;font-size:15px;width:100%;min-height:48px;justify-content:space-between;padding:12px 17px;border-radius:10px;color:#243923;background:var(--amber);gap:10px;text-align:left}.next:hover{background:#ffdb94}
+.actions{flex-wrap:wrap;gap:9px;margin:14px 0 20px}.extra{border:1px solid #72998a;border-radius:9px;padding:8px 12px;color:#e5f4eb;font-size:13px}.extra:hover{background:#275645}
+.feedback{margin-top:auto;padding:14px 16px;background:#204e3f;border-radius:11px;color:#e6f5ee;font-size:13px;line-height:1.75}.feedback b{display:block;color:#f3ce85;margin-bottom:3px;font-size:13px}.feedback.flash{background:#335849}
+.bottom{margin-top:20px;align-items:stretch}.panel{padding:21px 24px}.panel .head span{font-size:12px;color:var(--sub)}ol{list-style:none;padding:0;margin-top:12px;max-height:208px;overflow:auto}
+li{display:grid;grid-template-columns:48px 10px 1fr;align-items:start;padding:6px 0;gap:10px;color:var(--sub);font-size:13px}li i{margin-top:7px;width:7px;height:7px;background:#b8cabf;border-radius:50%}li:first-child{color:var(--green);font-weight:600}li:first-child i{background:#1e8660}li.fail{color:#955314}li.fail i{background:#c78222}
+.why p{font-size:14px;margin:10px 0;color:#405e51;line-height:1.85}.why strong{color:var(--ink)}.why details{border-top:1px solid var(--line);margin-top:14px;padding-top:12px}.why summary{cursor:pointer;color:var(--green);font-weight:600;font-size:13px}
+footer{text-align:center;color:var(--sub);font-size:12px;padding:20px 0 26px}
+@media(max-width:980px){.wrap{width:94%}.grid{gap:14px}.stage,.stock,.panel{padding:20px}.time{gap:8px;justify-content:space-between;padding:10px}.art{width:88px}.product{gap:12px}.inventory{font-size:12px}.inventory b{margin-left:3px}.intro p{font-size:13px}}
+@media(max-width:810px){.wrap{width:min(94%,620px)}.grid{grid-template-columns:1fr}.intro{padding:20px 0 16px;flex-wrap:wrap;gap:6px}.intro p{display:none}.clock{gap:6px}.clock strong{font-size:23px}.stage{grid-row:1}.stage h2{margin:12px 0 6px}.next{margin-top:15px}.actions{margin:10px 0 12px}.stage p{font-size:14px}.feedback{padding:10px 14px}.feedback b{display:inline;margin-right:8px}.stageTop{font-size:12px}.bottom{margin-top:14px}.bar{min-height:62px}.brand{font-size:19px}.brand svg{width:31px}.end{gap:10px}.offline{font-size:12px}.reset{padding:6px 10px}}
+@media(max-width:500px){.wrap{width:93%}.bar{flex-wrap:wrap;gap:1px 10px;padding:10px 0}.end{display:contents}.reset{order:1;font-size:12px}.offline{order:2;width:100%;font-size:11px}.intro{padding:12px 0}.intro h1{font-size:21px}.clock{flex-direction:column;align-items:flex-end;gap:0}.clock span{font-size:11px}.clock strong{font-size:19px}.card{border-radius:15px}.stock,.stage,.panel{padding:16px}.time{font-size:12px}.time b{margin-left:2px}.inventory{display:grid;grid-template-columns:1fr 1fr;gap:6px 16px}.art{width:76px}.extra{padding:7px 10px}.track i{width:14px}.stage h2{font-size:21px}.price{gap:7px}.pay{padding-left:7px}.person{gap:6px}.row{gap:6px}.note{font-size:12px;margin:0}.tag{min-width:60px}.price b{font-size:20px}}
+@media(max-width:350px){.intro h1{font-size:18px}.track i{width:12px}.time{flex-wrap:wrap}.avatar{width:24px;height:24px}.stageTop{letter-spacing:0}.art{width:60px}.price{flex-wrap:wrap}.extra{font-size:12px}.intro{gap:3px}}
+[hidden]{display:none!important}
+.modes{display:flex;gap:4px;flex-wrap:wrap;width:fit-content;padding:4px;background:#e5ece4;border-radius:12px;margin-top:18px}
+.modes button{padding:7px 18px;color:var(--sub);font-weight:600;border-radius:9px}
+.modes button[aria-pressed="true"]{color:var(--green);background:white;box-shadow:0 1px 4px #112b2112}
+.modes button[aria-pressed="false"]:hover{color:var(--ink);background:#eff5ee}
+.modes~div .intro{padding-top:18px}
+#cool .clock{flex-wrap:wrap;justify-content:end;gap:6px 12px}
+#cool .clock strong{font-size:26px}
+.student{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+.student .avatar{width:50px;height:50px;font-size:20px;color:#4e5d8b;background:#e9eefb}
+.student .tag{margin-left:auto}
+#cool .summary{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:14px 16px;border-radius:12px;background:#edf6ed;color:var(--green);margin-bottom:18px}
+#cool .summary b{display:block;font-size:17px}
+#cool .summary span{font-size:13px;display:block}
+#cool .summary.warn{background:#fff0d2;color:#805011}
+#cool .summary strong{flex-shrink:0;font-size:23px}
+#cool .row{min-height:51px;padding:8px 0}
+#cool .row .note{text-align:left;line-height:1.55}
+#cool .row b{min-width:112px}
+#cool .inventory{display:block;margin-top:5px}
+#cool .actions{gap:8px;margin-top:12px}
+#cool .stage h2{margin-top:17px}
+#cool .next{margin-top:18px}
+#cool .extra{padding:8px 11px}
+#cool .feedback{overflow-wrap:anywhere}
+#cool ol li{grid-template-columns:90px 10px 1fr}
+#cool .why p{font-size:13px}
+#cool .why p:last-child{margin-bottom:0}
+@media(max-width:810px){#cool .clock strong{font-size:22px}.modes{margin-top:12px}#cool .stage h2{margin-top:10px}}
+@media(max-width:500px){.modes{width:100%}.modes button{flex:1;font-size:13px;padding:7px 6px}#cool .row b{min-width:70px;font-size:12px}#cool .row .note{font-size:11px}#cool .clock strong{font-size:17px}#cool .clock{align-items:start;flex-direction:row;align-items:center}.modes~div .intro{padding-top:12px}#cool .summary b{font-size:15px}#cool .summary strong{font-size:20px}#cool .row{flex-wrap:wrap}#cool .row .note{min-width:90px}#cool .student h2{font-size:18px}#cool .student .avatar{width:36px;height:36px}#cool .student{gap:7px}.student .tag{font-size:11px}#cool .actions{gap:6px}#cool .extra{font-size:12px;padding:7px 8px}#cool ol li{grid-template-columns:77px 6px 1fr;font-size:12px}}
+
+</style>
+</head>
+<body>
+<header><div class="wrap bar">
+<div class="brand"><svg width="37" height="37" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#145a41"/><path d="M9 20h22c-1 8-5 11-11 11S10 28 9 20Z" fill="#ffcf73"/><path d="M20 18C19 10 24 8 31 8c-1 7-4 10-11 10Zm-2 0C12 18 9 15 8 10c6 0 10 2 10 8Z" fill="#eff8dc"/></svg>FoodRescue</div>
+<div class="end"><span class="offline">本地交互模拟 · 未连接 Java 后端</span><button class="reset" id="reset"><svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 8a7 7 0 1 1 1 6M3 3v5h5"/></svg>重置演示</button></div>
+</div></header>
+<main class="wrap">
+<nav class="modes" aria-label="选择演示场景"><button id="basicTab" aria-pressed="true" aria-controls="basic">候补与取餐</button><button id="coolTab" aria-pressed="false" aria-controls="cool">多次未取餐</button></nav>
+<div id="basic">
+<div class="intro"><div><h1>最后一份面包，留给谁？</h1><p>按提示推进模拟时间，观察取消、候补递补和取餐核销如何改变这一份库存。</p></div><div class="clock"><span>模拟时间</span><strong id="clock">18:00</strong></div></div>
+<div class="grid">
+<section class="card stock" aria-label="盲盒与候补名单">
+<div class="product">
+<svg class="art" viewBox="0 0 108 96" aria-hidden="true">
+<ellipse cx="55" cy="83" rx="39" ry="5" fill="#f0d7ab"/>
+<g transform="rotate(-19 37 34)"><rect x="23" y="9" width="29" height="61" rx="14" fill="#cc732e"/><rect x="23" y="9" width="25" height="57" rx="12" fill="#efac4a"/><path d="m29 24 13-6m-13 18 13-6m-13 18 13-6" stroke="#fff0b6" stroke-width="4" stroke-linecap="round"/></g>
+<path d="M49 44C46 20 66 12 86 23Q96 30 87 46L73 64 47 55Z" fill="#b75721"/><path d="M50 43C46 27 66 11 84 24Q92 33 78 46Z" fill="#e68a35"/><path d="M55 27Q64 29 65 38M66 22Q75 23 77 32" fill="none" stroke="#ffe5a1" stroke-width="4" stroke-linecap="round"/>
+<path d="m16 39 10 4 10-4 9 4 11-4 10 4 11-4 14 4-7 39H24Z" fill="#c88e49"/><path d="m16 39 10 4 10-4 9 4 11-4 10 4 11-4-3 43H24Z" fill="#eabf7a"/><circle cx="49" cy="61" r="13" fill="#ffefd0"/><path d="M49 70c-1-10 1-14 8-18 1 6-1 10-8 10m0 3c-5 0-9-4-8-9 6 0 8 3 8 9" fill="#347055"/>
+</svg>
+<div><div class="shop">校园面包房 · 限量 1 份</div><h2>晚间面包盲盒</h2><div class="price"><b>¥6.90</b><del>¥18.00</del><span class="pay">到店付款</span></div></div>
+</div>
+<div class="time"><span>预订截止 <b>18:20</b></span><span>到店取餐 <b>18:30 – 19:00</b></span></div>
+<div class="head"><h3>预订与候补</h3><span id="count" class="count"></span></div>
+<div id="people"></div><div class="inventory" id="inventory"></div>
+</section>
+<section class="card stage" aria-label="演示操作">
+<div class="stageTop"><span id="step"></span><div id="track" class="track" aria-hidden="true"></div></div>
+<div aria-live="polite"><h2 id="title"></h2><p id="desc"></p></div>
+<button id="next" class="next"></button>
+<div id="extras" class="actions"></div>
+<div class="feedback" id="feedback" role="status"></div>
+</section>
+</div>
+<div class="grid bottom">
+<section class="card panel"><div class="head"><h3>操作记录</h3><span>最近的操作在上方</span></div><ol id="history"></ol></section>
+<section class="card panel why"><h3>这一刻，后台应该做什么？</h3><p id="explain"></p>
+<details><summary>课堂技术与业务边界</summary>
+<p><strong>第 6、7 讲</strong>　Session 标识当前用户。Spring MVC 接收请求，服务层核对订单归属，AOP 统一记录操作和耗时。</p>
+<p><strong>第 8 讲</strong>　用 JPA 保存批次和每个人的状态。加入候补时先锁定批次记录，再分配递增的排队序号（queue_no）。递补时选择仍在等待且序号最小的人。</p>
+<p><strong>第 9、10 讲</strong>　数据库与消息服务都接入同一 JTA 事务管理器并启用 XA 后，业务修改和 JMS 消息入队可以一起提交或回滚。业务事务提交后，消费者异步写入站内通知。确认期限保存在数据库中，等待期间不持有事务。</p>
+<p>本页只模拟状态与预期结果。并发、消息投递、事务回滚与权限检查均需在 Java 项目中另行验证。</p>
+</details>
+</section>
+</div>
+</div>
+<div id="cool" hidden>
+<div class="intro"><div><h1>第三次未取餐，会怎样？</h1><p>跨店查看同一学生的订单，体验冷却期间的限制和恢复时刻。</p></div><div class="clock"><span>模拟时间</span><strong id="coolClock"></strong></div></div>
+<div class="grid">
+<section class="card stock" aria-label="学生账户与未取餐记录">
+<div class="student"><span class="avatar">C</span><div><div class="shop">学生账户 · 全校门店</div><h2>小陈的取餐记录</h2></div><div id="coolBadge" class="tag"></div></div>
+<div class="summary" id="coolSummary" aria-live="polite"></div>
+<div class="head"><h3>跨店订单</h3><span id="coolCount" class="count"></span></div>
+<div id="coolOrders"></div>
+<div class="inventory" id="coolQueue"></div>
+</section>
+<section class="card stage" aria-label="冷却规则演示操作">
+<div class="stageTop"><span id="coolStep"></span><div id="coolTrack" class="track" aria-hidden="true"></div></div>
+<div aria-live="polite"><h2 id="coolTitle"></h2><p id="coolDesc"></p></div>
+<button class="next" id="coolNext"></button>
+<div class="actions" id="coolActions"></div>
+<div id="coolFeedback" class="feedback" role="status"></div>
+</section>
+</div>
+<div class="grid bottom">
+<section class="card panel"><div class="head"><h3>操作记录</h3><span>模拟结果 · 最近在前</span></div><ol id="coolHistory"></ol></section>
+<section class="card panel why"><h3>何时限制预订，何时恢复？</h3>
+<p><strong>跨店按订单计次</strong>　以每笔已预订订单的取餐结束时间为准。仅统计当前时刻往前 30 天内的未核销订单，包含当前时刻，排除正好 30 天前的记录。主动取消和未确认的候补不计入。</p>
+<p><strong>第三次起暂停 7 × 24 小时</strong>　不再接受预订、加入候补或确认递补。原候补退出，有人等待的保留名额顺延。此前确认的订单仍能按时核销。</p>
+<p><strong>按时恢复</strong>　冷却期间新产生的未取餐记录不延长限制。到达恢复时刻即可重新申请，旧记录留存且不重复计入下一轮。</p>
+<details><summary>课程映射与测试要点</summary><p>第 7、8 讲可用于统一检查资格、查询跨店订单和按订单去重。第 9 讲负责异步提醒，第 10 讲用于协调状态更新和消息入队。请在 Java 后端另行测试重复处理、恢复边界和并发提交。</p></details>
+</section>
+</div>
+</div>
+<footer>FoodRescue · 本地教学原型，使用虚拟时间和示例账号。刷新页面会清空演示记录。</footer>
+</main>
+<noscript>请允许本地页面运行 JavaScript 后重新打开此文件。</noscript>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const users = ["小林","小周","小陈"];
+const states = {NONE:"未参与",WAITING:"候补中",OFFERED:"待确认",RESERVED:"已预订",PICKED_UP:"已领取",CANCELLED:"已取消",EXPIRED:"资格超时",NO_SHOW:"逾期未取"};
+const time = n => String(18+Math.floor(n/60)).padStart(2,"0")+":"+String(n%60).padStart(2,"0");
+let now,s,notes,log,phase,holder;
+function event(text,fail=false){log.unshift({t:time(now),text,fail})}
+function set(i,k,message){s[i]=k;notes[i]=message}
+function start(){
+  now=0; phase=0; holder=0;s=["NONE","NONE","NONE"];notes=["可预订","尚未加入","尚未加入"];log=[];
+  event("校园面包房开放预订，共 1 份。");render();
+}
+function feedback(label,text,flash=false){
+  $("feedback").className="feedback"+(flash?" flash":"");
+  $("feedback").innerHTML="<b>"+label+"</b>"+text;
+}
+function record(msg,detail,rejected=true){
+  event(msg,rejected);historyView();feedback(rejected?"模拟拦截":"模拟结果",detail,true);
+}
+function historyView(){
+  $("history").innerHTML=log.map(x=>'<li class="'+(x.fail?"fail":"")+'"><time>'+x.t+'</time><i></i><span>'+x.text+'</span></li>').join("");
+  $("history").scrollTop=0;
+}
+function extra(label,fn){const el=document.createElement("button");el.className="extra";el.textContent=label;el.onclick=fn;$("extras").appendChild(el)}
+function skipQueue(){record("D 尝试直接预订，系统拒绝。","该份已为"+users[holder]+"保留。D 即使刷新页面也不能占用这份库存。")}
+function rollback(){record("模拟消息入队失败，取消与递补一并回滚。","小林仍持有预订，候补顺序不变。点击上方按钮可重试正常取消。")}
+function confirmOffer(){
+  if(s[holder]!=="OFFERED")return;
+  now=holder===1?4:9;set(holder,"RESERVED","取餐码 6284");
+  event(users[holder]+"确认递补，取得唯一有效取餐码。");phase=6;render();
+}
+function finish(pickup){
+  if(s[holder]!=="RESERVED")return;
+  now=pickup?32:60;set(holder,pickup?"PICKED_UP":"NO_SHOW",pickup?"18:32 已核销":"19:00 已截止");
+  if(!pickup)event(users[holder]+"首次未取餐，取餐码失效。近 30 天累计 1 次，已提醒。");
+  else event("商家确认"+users[holder]+"已付款，取餐码 6284 核销成功。");
+  phase=pickup?7:8;render();
+}
+function closeWaitlist(){if(s[2]==="WAITING"){set(2,"EXPIRED","候补期结束");event("预订窗口关闭，小陈的候补结束。")}}
+function advance(){
+  switch(phase){
+    case 0:set(0,"RESERVED","取餐码 5190");event("小林预订成功，剩余 0 份。");phase=1;break;
+    case 1:now=1;set(1,"WAITING","候补第 1 位");event("小周加入候补，排在第 1 位。");phase=2;break;
+    case 2:now=2;set(2,"WAITING","候补第 2 位");event("小陈加入候补，排在第 2 位。");phase=3;break;
+    case 3:now=3;holder=1;set(0,"CANCELLED","取餐码已失效");set(1,"OFFERED","18:08 前确认");set(2,"WAITING","候补第 1 位");
+      event("小林取消，同一事务内将资格留给小周。");event("模拟异步通知小周确认。");phase=4;break;
+    case 4:now=8;holder=2;set(1,"EXPIRED","18:08 已过期");set(2,"OFFERED","18:13 前确认");
+      event("小周超时，资格顺延给小陈。");event("模拟异步通知小陈确认。");phase=5;break;
+    case 5:return confirmOffer();
+    case 6:now=20;closeWaitlist();event("预订截止，已确认的预订仍可领取。");return finish(true);
+    case 7:return record("重复使用取餐码 6284，系统拒绝。","仅已预订且在取餐时间内的订单可核销。已领取数量保持 1 份。");
+    case 8:return record("商家尝试核销过期取餐码，系统拒绝。","已超过 19:00，逾期订单不能核销。已领取数量保持 0 份。");
+  }
+  render();
+}
+function render(){
+ const name=users[holder],offered=s.includes("OFFERED"),reserved=s.includes("RESERVED"),taken=s.includes("PICKED_UP"),missed=s.includes("NO_SHOW");
+ const queue=s.filter(x=>x==="WAITING").length;
+ const screens=[
+ ["学生端","小林看中了最后一份","校园面包房今晚只剩 1 份面包盲盒。小林先预订，到店领取时再付款。","小林预订 · 18:00","预订规则","每人每批次限订 1 份。售罄后可按顺序候补。","第 6、7 讲 · 请求与会话","从 Session 取得当前学生身份。Spring MVC 接收预订请求，调用服务层核对批次和剩余数量。"],
+ ["学生端","已售罄，小周想排队","小林拿到了取餐码。小周可以主动加入候补，等待有人取消。","小周加入候补 · 18:01","库存已用完","候补登记只记录顺序，不占用另一份库存。","第 8 讲 · 数据持久化","用 JPA 保存批次与预订，锁定同一批次记录并重新检查可用量，防止最后一份被重复预订。"],
+ ["学生端","小周排在第一位","小陈也想要这份盲盒。小周的排队序号是 1，小陈加入后会拿到 2 号。","小陈加入候补 · 18:02","同一批次只排一次","重复提交只返回现有记录，不改变顺序。","第 8 讲 · 排序与约束","数据库保存候补记录，用批次内递增的排队序号确定先后顺序。学生与批次的唯一约束可防止重复排队。"],
+ ["学生端","小林临时有事，想取消","小周和小陈都在等待。取消后，系统会把这份盲盒直接留给队首的小周。","小林取消预订 · 18:03","可试验失败分支","先模拟入队失败，查看原预订和候补顺序能否保持不变。","第 10 讲 · JTA 事务","在一个短事务内取消原预订、授予队首资格、写入 JMS 消息。数据库和消息服务均加入 XA 后，可一同提交或回滚。"],
+ ["候补端","小周有 5 分钟确认","这份已为小周保留至 18:08。可以让小周直接确认，也可以推进时间，看看超时后会怎样。","跳到 18:08 · 小周超时","已为小周保留","小陈成为下一位候补。新来的 D 不能直接抢走这一份。","第 9 讲 · JMS 异步通知","数据库已记录归属和确认期限。JMS 负责异步通知，不决定谁获得资格。等待确认期间不保持数据库锁。"],
+ ["候补端","小陈获得递补资格","小周未及时确认。小陈现在可以在 18:13 前接受邀请，并获得新的取餐码。","小陈确认预订 · 18:09","资格已经转移","小周的旧邀请已过期。小陈确认后，库存从待确认转为已预订。","第 8、10 讲 · 超时处理","定时任务锁定批次后重新核对状态与截止时间，只有仍待确认且已超时的记录才可顺延。"],
+ ["商家端",name+"已确认，等待取餐","取餐码 6284。18:20 停止预订，18:30 开始取餐。模拟"+name+"到店付款，商家核对取餐码。","商家核销 · 18:32","到店付款 ¥6.90","此分支将跳到取餐时段。也可模拟学生超过 19:00 仍未到店。","第 7、8 讲 · 权限与条件更新","验证商家所属门店、取餐窗口和有效取餐码。只允许已预订记录变为已领取，检查受影响的行数是否为 1。"],
+ ["商家端","已领取，核销 1 份",name+"完成取餐。试着再次提交同一个取餐码，看看统计数量是否会变化。","再次核销 6284","本次演示完成","已核销 1 份，来自候补 1 份。重置后可试试其他分支。","第 7、8 讲 · 幂等与审计","第二次核销无法命中已预订记录，数据库更新行数应为 0。拒绝重复核销并记录操作，不重复计入领取量。"],
+ ["商家端","逾期未取，取餐码失效",name+"没有在领取时段到店。预订已关闭，不能再核销或重新分配。","尝试核销过期取餐码","首次未取餐提醒","近 30 天累计 1 次，仍可预订。跨门店累计 3 次将暂停预订和候补 7 天。无法到店时请提前取消。","第 8 讲 · 状态区分","确认资格超时用 EXPIRED，已预订但逾期未领取用 NO_SHOW。两类状态分开，领取统计只计算 PICKED_UP。"]
+ ];
+ const [role,title,desc,action,label,hint,topic,explanation]=screens[phase];
+ $("clock").textContent=time(now);
+ $("step").textContent=role+"  /  "+(phase>=7?"演示结束":"流程 "+(phase+1)+" / 7");
+ $("track").innerHTML=Array.from({length:7},(_,i)=>'<i class="'+(i<=phase?"on":"")+'"></i>').join("");
+ $("count").textContent=(phase===0?"可预订 1 份":now>=20?"已截止":"可预订 0 份")+" · 候补 "+queue+" 人";
+ $("people").innerHTML=s.map((k,i)=>'<div class="row"><div class="person"><span class="avatar">'+("ABC"[i])+'</span>'+users[i]+'</div><span class="note">'+notes[i]+'</span><span class="tag '+k+'" title="'+k+'">'+states[k]+'</span></div>').join("");
+ $("inventory").innerHTML=[["可预订",phase===0],["待确认",offered],["已预订",reserved],missed?["未领取",true]:["已领取",taken]].map(([k,v])=>'<span>'+k+'<b>'+Number(v)+'</b></span>').join("");
+ $("title").textContent=title;$("desc").textContent=desc;
+ $("next").innerHTML="<span>"+action+'</span><span aria-hidden="true">→</span>';
+ $("extras").replaceChildren();
+ if(phase===2)extra("小周重复候补",()=>record("小周重复加入，保留原有位置。","小周仍排第 1 位，只有一条有效候补。"));
+ if(phase===3)extra("模拟取消时消息入队失败",rollback);
+ if(phase===4)extra("小周直接确认",confirmOffer);
+ if(phase===4||phase===5)extra("D 尝试插队",skipQueue);
+ if(phase===5)extra("小周点击旧邀请",()=>record("小周尝试确认过期邀请，系统拒绝。","小陈仍然拥有资格，小周无法覆盖新的分配。"));
+ if(phase===6){extra("尝试提前核销",()=>record("尚未到取餐时间，系统拒绝。","18:30 前不可核销，取餐码仍有效。"));extra("模拟逾期未取",()=>{now=20;closeWaitlist();event("预订窗口关闭。");finish(false)})}
+ if(phase===8)extra("体验第三次未取餐",()=>{initializeCool();mode(true)});if(phase>=7)extra("从头再试一次",start);
+ feedback(label,hint);historyView();$("explain").innerHTML="<strong>"+topic+"</strong><br>"+explanation;
+}
+// 教学模拟。固定使用东八区的取餐窗结束时刻，不读取本机钟表。
+const DAY=86400000;
+const instant=stamp=>Date.parse("2026-12-"+stamp.replace(" ","T")+":00+08:00");
+function localStamp(t,full=false){
+ const str=new Date(t+8*3600000).toISOString().slice(0,16).replace("T"," ").replaceAll("-","/");
+ return full?str:str.slice(5);
+}
+const thirdEnd=instant("21 19:00");
+let sim;
+const inCooldown=()=>sim.t<sim.until;
+function freshAt(t){
+ return sim.orders.filter(r=>r.state==="NO_SHOW" && !r.archived && r.end>t-30*DAY && r.end<=t);
+}
+function entry(text,fail=false,t=sim.t){sim.events.unshift({at:localStamp(t),text,fail})}
+function addBooking(id,shop,end){
+ const row={id,shop,end:instant(end),state:"RESERVED",archived:false};
+ sim.orders.push(row);
+ return row;
+}
+function settleOrder(row){
+ if(row.state!=="RESERVED" || row.end>sim.t)return;
+ row.state="NO_SHOW";
+ if(row.end<sim.until){
+   row.archived=true;
+   entry(row.shop+"未领取。冷却期内只保留记录，恢复时间不变。",false,row.end);
+   return;
+ }
+ const strikes=freshAt(row.end);
+ entry(row.shop+"未取餐，最近 30 天第 "+strikes.length+" 次。",false,row.end);
+ if(strikes.length<3)return;
+ sim.until=row.end+7*DAY;
+ strikes.forEach(r=>{r.archived=true});
+ sim.queue="RELEASED";
+ entry("西苑店候补退出，东苑店待确认名额顺延给小周。",false,row.end);
+ entry("小陈收到 7 天冷却提醒，12 月 28 日 19:00 恢复预订。",false,row.end);
+}
+function forwardTo(t){
+ const locked=inCooldown();
+ if(sim.newQueue==="OFFERED" && t>=sim.newOfferUntil){
+   sim.newQueue="EXPIRED";
+   entry("新批次邀请超时，未确认候补不计入未取餐。",false,sim.newOfferUntil);
+ }
+ sim.t=t;
+ sim.orders.slice().sort((a,b)=>a.end-b.end).forEach(settleOrder);
+ if(locked && !inCooldown())entry("冷却结束，可以重新申请。本轮从 0 次开始。");
+}
+function initializeCool(){
+ sim={t:instant("21 18:59"),until:0,orders:[],events:[],queue:"ACTIVE",newQueue:"NONE"};
+ addBooking(1,"北苑食堂","02 12:30");
+ addBooking(2,"南门咖啡店","12 17:30");
+ addBooking(3,"校园面包房","21 19:00");
+ addBooking(4,"湖畔甜品店","21 19:20");
+ forwardTo(sim.t);
+ entry("校园面包房的订单已确认，取餐窗将在 1 分钟后结束。");
+ drawCool();
+}
+function coolResult(label,message,flash=false){
+ $("coolFeedback").className="feedback"+(flash?" flash":"");
+ $("coolFeedback").innerHTML="<b>"+label+"</b>"+message;
+}
+function coolAction(label,fn){
+ const el=document.createElement("button");el.className="extra";el.textContent=label;el.onclick=fn;$("coolActions").appendChild(el);
+}
+function showCoolHistory(){
+ $("coolHistory").innerHTML=sim.events.map(e=>'<li class="'+(e.fail?"fail":"")+'"><time>'+e.at+'</time><i></i><span>'+e.text+'</span></li>').join("");
+ $("coolHistory").scrollTop=0;
+}
+function tryAction(kind){
+ if(inCooldown()){
+   entry(kind+"被拒绝，申请记录没有变化。",true);
+   showCoolHistory();
+   coolResult("已拦截 · NO_SHOW_COOLDOWN",kind+"失败。近 30 天累计 3 次未取餐，12 月 28 日 19:00 恢复预订。",true);
+   return;
+ }
+ let result;
+ if(kind==="预订"&&!sim.orders.some(o=>o.id===5)){
+   addBooking(5,"中庭轻食店","28 20:00");
+   result="中庭轻食店新批次预订成功，可于 19:30–20:00 取餐。";
+ }else if(kind==="加入候补"&&sim.newQueue==="NONE"){
+   sim.newQueue="WAITING";result="新批次已加入候补。旧批次的排队位置不会恢复。";
+ }else if(kind==="模拟名额释放"&&sim.newQueue==="WAITING"){
+   sim.newQueue="OFFERED";sim.newOfferUntil=sim.t+5*60000;result="新批次有空位，小陈收到新的递补邀请。";
+ }else if(kind==="确认候补"&&sim.newQueue==="OFFERED"){
+   sim.newQueue="RESERVED";addBooking(6,"东苑店新批次","28 20:30");result="确认新候补成功，已生成东苑店的新预订。";
+ }else return;
+ entry(result);drawCool();coolResult("操作成功",result);
+}
+function honorExisting(){
+ const item=sim.orders.find(o=>o.id===4);
+ if(item.state!=="RESERVED" || sim.t<thirdEnd || sim.t>=item.end)return;
+ item.state="PICKED_UP";
+ entry("湖畔甜品店按原预订核销成功。");
+ drawCool();coolResult("已有订单核销成功","这笔订单在冷却前已确认。取餐时段为 19:00–19:20，可正常到店领取。");
+}
+function drawCool(){
+ const held=inCooldown(),before=sim.t<thirdEnd,near=held && sim.t===sim.until-60000;
+ const step=before?1:near?3:held?2:4;
+ const count=held?3:freshAt(sim.t).length;
+ const other=sim.orders.find(r=>r.id===4);
+ const newOrder=sim.orders.find(r=>r.id===5);
+ const indicator=before?"可预订":held?"冷却中":"已恢复";
+ $("coolClock").textContent=localStamp(sim.t,true);
+ $("coolBadge").className="tag "+(held?"OFFERED":"RESERVED");$("coolBadge").textContent=indicator;
+ $("coolSummary").className="summary"+(held?" warn":"");
+ $("coolSummary").innerHTML="<div><b>"+(before?"近 30 天已 2 次未取餐":held?"近 30 天累计 3 次未取餐":"新一轮未取餐 "+count+" 次")+"</b><span>"+(before?"再有 1 次，将暂停预订 7 天":held?"12 月 28 日 19:00 恢复预订":"历史继续保留，已计次数不会重复使用")+"</span></div><strong>"+count+" / 3</strong>";
+ $("coolCount").textContent="历史未取餐 "+sim.orders.filter(o=>o.state==="NO_SHOW").length+" 笔";
+ $("coolOrders").innerHTML=sim.orders.map(o=>'<div class="row"><b>'+o.shop+'</b><span class="note">'+localStamp(o.end)+' 截止</span><span class="tag '+(o.state==="NO_SHOW"&&!o.archived?"OFFERED":o.state)+'">'+states[o.state]+'</span></div>').join("");
+ $("coolQueue").textContent=before?"其他批次：西苑店候补中，东苑店等待小陈确认。":held?"其他批次已处理。小陈退出西苑店候补队列，东苑店保留名额已顺延给小周。":sim.newQueue==="NONE"?"原有排队位置和邀请已失效。可尝试新批次。":"东苑店新批次 · "+states[sim.newQueue];
+ $("coolStep").textContent="学生端 / 场景 "+step+" / 4";
+ $("coolTrack").innerHTML=Array.from({length:4},(_,i)=>'<i class="'+(i<step?"on":"")+'"></i>').join("");
+ $("coolActions").replaceChildren();
+ const main=(title,desc,label,action)=>{
+   $("coolTitle").textContent=title;$("coolDesc").textContent=desc;
+   $("coolNext").innerHTML="<span>"+label+'</span><span aria-hidden="true">→</span>';
+   $("coolNext").onclick=action;
+ };
+ if(before){
+   main("小陈已两次未取餐","北苑食堂和南门咖啡店的两笔预订都已过期。今晚面包房取餐还剩 1 分钟，这次会计入吗？","模拟第三次未取餐 · 19:00",()=>{forwardTo(thirdEnd);drawCool()});
+   coolResult("取餐提醒","如果没有按时领取，19:00 起将暂停预订和候补 7 天。主动取消或未确认候补不计入。");
+ }else if(held){
+   main(near?"还差 1 分钟恢复":"已暂停预订 7 天","近 30 天累计 3 次未取餐，12 月 28 日 19:00 恢复预订。下面可以分别尝试三种受限操作。",near?"到达恢复时刻 · 19:00":"推进至 12 月 28 日 18:59",()=>{forwardTo(near?sim.until:sim.until-60000);drawCool()});
+   ["预订","加入候补","确认候补"].forEach(k=>coolAction("尝试"+k,()=>tryAction(k)));
+   if(other.state==="RESERVED"){
+      coolAction("核销已确认订单",honorExisting);
+      coolAction("模拟再逾期一单",()=>{forwardTo(other.end);drawCool()});
+   }
+   coolAction("重复处理第三笔",()=>{settleOrder(sim.orders[2]);entry("重复处理同一订单，已忽略。");showCoolHistory();coolResult("同一订单只算一次","未重复计次，12 月 28 日 19:00 恢复预订。")});
+   if(other.state==="NO_SHOW")coolResult("历史新增一笔，不延长冷却","湖畔甜品店的未取餐只留作历史记录，不计入下一轮。");
+   else coolResult("原有订单不受影响",other.state==="RESERVED"?"湖畔甜品店的订单已确认，可在 19:00–19:20 核销。若直接推进时间，将模拟这笔订单也逾期。":"湖畔甜品店的原订单已核销，不受本次冷却影响。");
+ }else{
+   const canOrder=!newOrder,canExpire=newOrder&&newOrder.state==="RESERVED";
+   main("预订资格已恢复","原有候补和旧邀请不会自动恢复。现在可直接预订，也可在另一家门店重新排队、接受递补邀请。",canOrder?"预订新批次":canExpire?"模拟新一轮首次未取餐 · 20:00":"重演冷却场景",canOrder?()=>tryAction("预订"):canExpire?()=>{forwardTo(newOrder.end);drawCool()}:initializeCool);
+   if(sim.newQueue==="NONE")coolAction("加入新候补",()=>tryAction("加入候补"));
+   if(sim.newQueue==="WAITING")coolAction("模拟名额释放",()=>tryAction("模拟名额释放"));
+   if(sim.newQueue==="OFFERED")coolAction("确认新候补",()=>tryAction("确认候补"));
+   coolResult(count?"新一轮第 1 次未取餐":"本轮从 0 次开始",count?"再累计 2 次才会重新触发冷却。本次仍可预订。":"已触发冷却的旧记录和冷却期间的未取餐均不重复计入。");
+ }
+ showCoolHistory();
+}
+function mode(cool){
+ $("basic").hidden=cool;$("cool").hidden=!cool;
+ $("basicTab").setAttribute("aria-pressed",String(!cool));
+ $("coolTab").setAttribute("aria-pressed",String(cool));
+ if(cool&&!sim)initializeCool();
+}
+$("basicTab").onclick=()=>mode(false);
+$("coolTab").onclick=()=>mode(true);
+$("reset").onclick=()=>{if($("cool").hidden)start();else initializeCool()};
+$("next").onclick=advance;
+start();
+</script>
+</body>
+</html>

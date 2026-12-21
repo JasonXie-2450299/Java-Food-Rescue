@@ -1,0 +1,2448 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "FoodRescue 校园余餐预订与候补取餐 API",
+    "version": "1.0.0",
+    "description": "### 连接本地服务\n\n在 Swagger Editor 或 Postman 导入 openapi.json。默认服务器为 http://127.0.0.1:8080 ，端口以实际配置为准。浏览器发起请求时应与服务同源。使用 Postman 联调时请启用 Cookie 管理并始终使用同一主机名。\n\n### 会话与防伪令牌\n\n1. 首次发送 GET /api/state，保存响应的 JSESSIONID Cookie 和正文中的 csrfToken。\n\n2. 所有 POST 均需同一份会话 Cookie，并把 csrfToken 原样放入 X-CSRF-Token 请求头。登录、注册和退出也需要。未声明请求体的接口无需发送内容。带请求体时使用 application/json。\n\n3. 登录、注册、切换角色或退出后再次 GET /api/state，以新令牌替换旧值。收到 403 CSRF 时先刷新会话，再决定是否重试。\n\n4. 多角色同时演示请使用独立 Cookie 环境。所有编号与凭证均应来自实际响应。示例账号、时间、令牌和取餐码均为虚构。\n\n### 预订规则\n\n同一学生每批只能参与一次。新申请使用批次编号，确认和取消使用参与记录编号。金额单位为人民币分。服务器按瞬时值判断时间边界，界面以北京时间显示。\n\n默认跨店滚动 30 天内第 3 笔未取餐触发 7 天冷却，从该笔取餐截止时刻起算。统计窗口左开右闭。被取消或候补超时的订单不计，冷却期间新逾期记录不延长限制。冷却使原排队和待确认资格失效，已确认订单仍可按期领取。实际参数见 state.policy。"
+  },
+  "servers": [
+    {
+      "url": "http://127.0.0.1:8080",
+      "description": "本地默认服务地址"
+    }
+  ],
+  "tags": [
+    {
+      "name": "会话与状态",
+      "description": "从页面快照取得会话令牌，再进行注册或登录。"
+    },
+    {
+      "name": "预订与候补",
+      "description": "学生操作，账号来自登录会话。"
+    },
+    {
+      "name": "商家",
+      "description": "发布本店批次并完成一次性核销。"
+    },
+    {
+      "name": "演示环境",
+      "description": "全局生效，仅演示账号可用。"
+    }
+  ],
+  "security": [
+    {
+      "SessionCookie": [],
+      "CsrfToken": []
+    }
+  ],
+  "paths": {
+    "/api/state": {
+      "get": {
+        "tags": [
+          "会话与状态"
+        ],
+        "summary": "获取角色视图和 CSRF 令牌",
+        "operationId": "getState",
+        "description": "允许匿名访问。初次调用会建立会话。学生可见本人参与记录与通知，商家只看本店批次，管理员可查看累计统计及最近事件。写操作成功或被拒后均建议刷新。通知异步生成，资格和确认期限以 bookings 为准。",
+        "security": [
+          {},
+          {
+            "SessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "当前会话的完整页面快照。示例中的令牌、编号和取餐码均为模拟数据。",
+            "headers": {
+              "Set-Cookie": {
+                "$ref": "#/components/headers/SessionCookie"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page"
+                },
+                "examples": {
+                  "guest": {
+                    "summary": "匿名用户获取初始令牌",
+                    "value": {
+                      "now": "2031-04-01T10:03:00Z",
+                      "csrfToken": "00000000-0000-4000-8000-000000000000",
+                      "demo": true,
+                      "user": null,
+                      "policy": {
+                        "limit": 3,
+                        "windowDays": 30,
+                        "cooldownDays": 7
+                      },
+                      "eligibility": null,
+                      "batches": [
+                        {
+                          "id": 41,
+                          "storeId": 7,
+                          "storeName": "校园面包房",
+                          "location": "一食堂东侧",
+                          "title": "晚间面包盲盒",
+                          "category": "bread",
+                          "description": "可颂、盐面包、软欧包中组合两件。",
+                          "allergens": "含小麦、牛奶和鸡蛋。",
+                          "priceCents": 690,
+                          "originalPriceCents": 1800,
+                          "capacity": 1,
+                          "closeAt": "2031-04-01T10:20:00Z",
+                          "pickupStart": "2031-04-01T10:30:00Z",
+                          "pickupEnd": "2031-04-01T11:00:00Z",
+                          "available": 1,
+                          "waiting": 0,
+                          "offered": 0,
+                          "reserved": 0,
+                          "pickedUp": 0,
+                          "noShow": 0
+                        }
+                      ],
+                      "bookings": [],
+                      "notifications": [],
+                      "events": [],
+                      "stats": null
+                    }
+                  },
+                  "offered": {
+                    "summary": "队首获得五分钟确认资格",
+                    "value": {
+                      "now": "2031-04-01T10:03:00Z",
+                      "csrfToken": "00000000-0000-4000-8000-000000000000",
+                      "demo": false,
+                      "user": {
+                        "id": 8,
+                        "username": "example_student",
+                        "name": "示例同学",
+                        "role": "STUDENT",
+                        "storeId": null,
+                        "storeName": null
+                      },
+                      "policy": {
+                        "limit": 3,
+                        "windowDays": 30,
+                        "cooldownDays": 7
+                      },
+                      "eligibility": {
+                        "canBook": true,
+                        "countedNoShows": 0,
+                        "resumeAt": null
+                      },
+                      "batches": [
+                        {
+                          "id": 41,
+                          "storeId": 7,
+                          "storeName": "校园面包房",
+                          "location": "一食堂东侧",
+                          "title": "晚间面包盲盒",
+                          "category": "bread",
+                          "description": "可颂、盐面包、软欧包中组合两件。",
+                          "allergens": "含小麦、牛奶和鸡蛋。",
+                          "priceCents": 690,
+                          "originalPriceCents": 1800,
+                          "capacity": 1,
+                          "closeAt": "2031-04-01T10:20:00Z",
+                          "pickupStart": "2031-04-01T10:30:00Z",
+                          "pickupEnd": "2031-04-01T11:00:00Z",
+                          "available": 0,
+                          "waiting": 0,
+                          "offered": 1,
+                          "reserved": 0,
+                          "pickedUp": 0,
+                          "noShow": 0
+                        }
+                      ],
+                      "bookings": [
+                        {
+                          "id": 72,
+                          "batchId": 41,
+                          "status": "OFFERED",
+                          "position": null,
+                          "offerUntil": "2031-04-01T10:08:00Z",
+                          "pickupCode": null,
+                          "reason": null,
+                          "createdAt": "2031-04-01T10:01:00Z",
+                          "fromWaitlist": true
+                        }
+                      ],
+                      "notifications": [
+                        {
+                          "id": 118,
+                          "message": "【晚间面包盲盒】已为你保留一份，请在 2031-04-01 18:08:00 前确认。",
+                          "createdAt": "2031-04-01T10:03:00Z",
+                          "read": false
+                        }
+                      ],
+                      "events": [],
+                      "stats": null
+                    }
+                  },
+                  "reserved": {
+                    "summary": "同一条记录确认后获得取餐码",
+                    "value": {
+                      "now": "2031-04-01T10:04:00Z",
+                      "csrfToken": "00000000-0000-4000-8000-000000000000",
+                      "demo": false,
+                      "user": {
+                        "id": 8,
+                        "username": "example_student",
+                        "name": "示例同学",
+                        "role": "STUDENT",
+                        "storeId": null,
+                        "storeName": null
+                      },
+                      "policy": {
+                        "limit": 3,
+                        "windowDays": 30,
+                        "cooldownDays": 7
+                      },
+                      "eligibility": {
+                        "canBook": true,
+                        "countedNoShows": 0,
+                        "resumeAt": null
+                      },
+                      "batches": [
+                        {
+                          "id": 41,
+                          "storeId": 7,
+                          "storeName": "校园面包房",
+                          "location": "一食堂东侧",
+                          "title": "晚间面包盲盒",
+                          "category": "bread",
+                          "description": "可颂、盐面包、软欧包中组合两件。",
+                          "allergens": "含小麦、牛奶和鸡蛋。",
+                          "priceCents": 690,
+                          "originalPriceCents": 1800,
+                          "capacity": 1,
+                          "closeAt": "2031-04-01T10:20:00Z",
+                          "pickupStart": "2031-04-01T10:30:00Z",
+                          "pickupEnd": "2031-04-01T11:00:00Z",
+                          "available": 0,
+                          "waiting": 0,
+                          "offered": 0,
+                          "reserved": 1,
+                          "pickedUp": 0,
+                          "noShow": 0
+                        }
+                      ],
+                      "bookings": [
+                        {
+                          "id": 72,
+                          "batchId": 41,
+                          "status": "RESERVED",
+                          "position": null,
+                          "offerUntil": null,
+                          "pickupCode": "01234567",
+                          "reason": null,
+                          "createdAt": "2031-04-01T10:01:00Z",
+                          "fromWaitlist": true
+                        }
+                      ],
+                      "notifications": [
+                        {
+                          "id": 118,
+                          "message": "【晚间面包盲盒】已为你保留一份，请在 2031-04-01 18:08:00 前确认。",
+                          "createdAt": "2031-04-01T10:03:00Z",
+                          "read": false
+                        }
+                      ],
+                      "events": [],
+                      "stats": null
+                    }
+                  },
+                  "admin": {
+                    "summary": "管理员查看领取统计和最近事件",
+                    "value": {
+                      "now": "2031-04-01T10:32:00Z",
+                      "csrfToken": "00000000-0000-4000-8000-000000000000",
+                      "demo": true,
+                      "user": {
+                        "id": 9,
+                        "username": "example_admin",
+                        "name": "示例管理员",
+                        "role": "ADMIN",
+                        "storeId": null,
+                        "storeName": null
+                      },
+                      "policy": {
+                        "limit": 3,
+                        "windowDays": 30,
+                        "cooldownDays": 7
+                      },
+                      "eligibility": null,
+                      "batches": [
+                        {
+                          "id": 41,
+                          "storeId": 7,
+                          "storeName": "校园面包房",
+                          "location": "一食堂东侧",
+                          "title": "晚间面包盲盒",
+                          "category": "bread",
+                          "description": "可颂、盐面包、软欧包中组合两件。",
+                          "allergens": "含小麦、牛奶和鸡蛋。",
+                          "priceCents": 690,
+                          "originalPriceCents": 1800,
+                          "capacity": 1,
+                          "closeAt": "2031-04-01T10:20:00Z",
+                          "pickupStart": "2031-04-01T10:30:00Z",
+                          "pickupEnd": "2031-04-01T11:00:00Z",
+                          "available": 0,
+                          "waiting": 0,
+                          "offered": 0,
+                          "reserved": 0,
+                          "pickedUp": 1,
+                          "noShow": 0
+                        }
+                      ],
+                      "bookings": [],
+                      "notifications": [],
+                      "events": [
+                        {
+                          "id": 149,
+                          "batchId": 41,
+                          "bookingId": 72,
+                          "type": "PICKED_UP",
+                          "detail": "【晚间面包盲盒】已到店领取，取餐码已核销。",
+                          "createdAt": "2031-04-01T10:32:00Z"
+                        }
+                      ],
+                      "stats": {
+                        "published": 1,
+                        "pickedUp": 1,
+                        "waitlistPickups": 1,
+                        "noShows": 0,
+                        "stores": [
+                          {
+                            "storeName": "校园面包房",
+                            "published": 1,
+                            "pickedUp": 1,
+                            "waitlistPickups": 1,
+                            "noShows": 0
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/register": {
+      "post": {
+        "tags": [
+          "会话与状态"
+        ],
+        "summary": "注册学生账号并登录",
+        "operationId": "registerStudent",
+        "description": "无需事先登录。使用匿名会话的 Cookie 和令牌。新账号没有商家或管理员权限。",
+        "requestBody": {
+          "required": true,
+          "description": "示例仅供本地联调，请替换为独立的测试账号。",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Registration"
+              },
+              "example": {
+                "username": "example_student",
+                "password": "ExampleOnly_2031",
+                "name": "示例同学"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/SignedIn"
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidInput"
+          },
+          "403": {
+            "$ref": "#/components/responses/InvalidCsrf"
+          },
+          "409": {
+            "description": "请先刷新页面状态，再根据当前记录决定下一步。错误码包括 USERNAME_TAKEN、DUPLICATE。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "examples": {
+                  "USERNAME_TAKEN": {
+                    "summary": "该用户名已存在",
+                    "value": {
+                      "code": "USERNAME_TAKEN",
+                      "message": "该用户名已存在",
+                      "resumeAt": null
+                    }
+                  },
+                  "DUPLICATE": {
+                    "summary": "记录已存在，请刷新后确认",
+                    "value": {
+                      "code": "DUPLICATE",
+                      "message": "记录已存在，请刷新后确认",
+                      "resumeAt": null
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/login": {
+      "post": {
+        "tags": [
+          "会话与状态"
+        ],
+        "summary": "登录或切换账号",
+        "operationId": "login",
+        "description": "使用当前会话的令牌提交账号密码。登录成功后同一 Cookie 环境的其他标签页也会切换账号。",
+        "requestBody": {
+          "required": true,
+          "description": "请使用自己已注册的测试账号。",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Credentials"
+              },
+              "example": {
+                "username": "example_student",
+                "password": "ExampleOnly_2031"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/SignedIn"
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidInput"
+          },
+          "401": {
+            "description": "用户名或密码错误，或该演示账号已禁用。错误码包括 BAD_LOGIN。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "examples": {
+                  "BAD_LOGIN": {
+                    "summary": "用户名或密码有误",
+                    "value": {
+                      "code": "BAD_LOGIN",
+                      "message": "用户名或密码有误",
+                      "resumeAt": null
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/InvalidCsrf"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/logout": {
+      "post": {
+        "tags": [
+          "会话与状态"
+        ],
+        "summary": "退出当前会话",
+        "operationId": "logout",
+        "description": "使当前会话失效。下次写操作前需重新 GET /api/state 获取匿名会话。",
+        "responses": {
+          "200": {
+            "description": "会话已失效。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Success"
+                },
+                "example": {
+                  "ok": true
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/InvalidCsrf"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/batches": {
+      "post": {
+        "tags": [
+          "商家"
+        ],
+        "summary": "发布本店余餐批次",
+        "operationId": "publishBatch",
+        "description": "商家。门店取自当前会话。以 GET /api/state 返回的 now 为准，提交前将示例时间调整至未来。预订价不得高于原价。",
+        "requestBody": {
+          "required": true,
+          "description": "金额以分为单位，时间采用带时区的 ISO 8601 格式。",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BatchForm"
+              },
+              "example": {
+                "title": "晚间面包盲盒",
+                "category": "bread",
+                "description": "可颂、盐面包、软欧包中组合两件。",
+                "allergens": "含小麦、牛奶和鸡蛋。",
+                "priceCents": 690,
+                "originalPriceCents": 1800,
+                "capacity": 1,
+                "closeAt": "2031-04-01T10:20:00Z",
+                "pickupStart": "2031-04-01T10:30:00Z",
+                "pickupEnd": "2031-04-01T11:00:00Z"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "已发布，响应仅包含新批次编号。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Published"
+                },
+                "example": {
+                  "id": 41
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请检查必填字段、金额及取餐时序。错误码包括 INVALID_INPUT、INVALID_PRICE、INVALID_WINDOW。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "examples": {
+                  "INVALID_INPUT": {
+                    "summary": "请检查必填项、长度、时间和数字格式",
+                    "value": {
+                      "code": "INVALID_INPUT",
+                      "message": "请检查必填项、长度、时间和数字格式",
+                      "resumeAt": null
+                    }
+                  },
+                  "INVALID_PRICE": {
+                    "summary": "预订价不能高于原价",
+                    "value": {
+                      "code": "INVALID_PRICE",
+                      "message": "预订价不能高于原价",
+                      "resumeAt": null
+                    }
+                  },
+                  "INVALID_WINDOW": {
+                    "summary": "截止时间须晚于现在，且不得晚于取餐开始时间，取餐结束须晚于开始时间",
+                    "value": {
+                      "code": "INVALID_WINDOW",
+                      "message": "截止时间须晚于现在，且不得晚于取餐开始时间，取餐结束须晚于开始时间",
+                      "resumeAt": null
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/LoginRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Denied"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/batches/{id}/reserve": {
+      "post": {
+        "tags": [
+          "预订与候补"
+        ],
+        "summary": "直接预订一份",
+        "operationId": "reserveBatch",
+        "description": "学生。服务端先为原候补队列分配空位，再决定是否有余量。已售罄时由用户主动选择是否候补。仍可申请且未截止时重复提交同一已预订记录不会重新发码。",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/BatchId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "刷新 state，按 batchId 找到本人的记录和取餐码。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Success"
+                },
+                "example": {
+                  "ok": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "#/components/responses/LoginRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/CannotApply"
+          },
+          "404": {
+            "$ref": "#/components/responses/BatchNotFound"
+          },
+          "409": {
+            "description": "请先刷新页面状态，再根据当前记录决定下一步。错误码包括 SOLD_OUT、ALREADY_PARTICIPATED、BATCH_CLOSED、DUPLICATE。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "examples": {
+                  "SOLD_OUT": {
+                    "summary": "本批次已售罄，可以选择加入候补。",
+                    "value": {
+                      "code": "SOLD_OUT",
+                      "message": "本批次已售罄，可以选择加入候补。",
+                      "resumeAt": null
+                    }
+                  },
+                  "ALREADY_PARTICIPATED": {
+                    "summary": "每人每批只能参与一次，请查看我的预订。",
+                    "value": {
+                      "code": "ALREADY_PARTICIPATED",
+                      "message": "每人每批只能参与一次，请查看我的预订。",
+                      "resumeAt": null
+                    }
+                  },
+                  "BATCH_CLOSED": {
+                    "summary": "已过预订截止时间。",
+                    "value": {
+                      "code": "BATCH_CLOSED",
+                      "message": "已过预订截止时间。",
+                      "resumeAt": null
+                    }
+                  },
+                  "DUPLICATE": {
+                    "summary": "记录已存在，请刷新后确认",
+                    "value": {
+                      "code": "DUPLICATE",
+                      "message": "记录已存在，请刷新后确认",
+                      "resumeAt": null
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/batches/{id}/waitlist": {
+      "post": {
+        "tags": [
+          "预订与候补"
+        ],
+        "summary": "加入已售罄批次的候补队列",
+        "operationId": "joinWaitlist",
+        "description": "学生。仅售罄时可加入。排位由批次内递增序号确定，重复提交不会改变原排位。排队期间不占库存。",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/BatchId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "刷新 state 查看本人的 position，队首为 1。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Success"
+                },
+                "example": {
+                  "ok": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "#/components/responses/LoginRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/CannotApply"
+          },
+          "404": {
+            "$ref": "#/components/responses/BatchNotFound"
+          },
+          "409": {
+            "description": "请先刷新页面状态，再根据当前记录决定下一步。错误码包括 STOCK_AVAILABLE、ALREADY_PARTICIPATED、BATCH_CLOSED、DUPLICATE。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "examples": {
+                  "STOCK_AVAILABLE": {
+                    "summary": "还有可订份数，请直接预订。",
+                    "value": {
+                      "code": "STOCK_AVAILABLE",
+                      "message": "还有可订份数，请直接预订。",
+                      "resumeAt": null
+                    }
+                  },
+                  "ALREADY_PARTICIPATED": {
+                    "summary": "每人每批只能参与一次，请查看我的预订。",
+                    "value": {
+                      "code": "ALREADY_PARTICIPATED",
+                      "message": "每人每批只能参与一次，请查看我的预订。",
+                      "resumeAt": null
+                    }
+                  },
+                  "BATCH_CLOSED": {
+                    "summary": "已过预订截止时间。",
+                    "value": {
+                      "code": "BATCH_CLOSED",
+                      "message": "已过预订截止时间。",
+                      "resumeAt": null
+                    }
+                  },
+                  "DUPLICATE": {
+                    "summary": "记录已存在，请刷新后确认",
+                    "value": {
+                      "code": "DUPLICATE",
+                      "message": "记录已存在，请刷新后确认",
+                      "resumeAt": null
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/bookings/{id}/cancel": {
+      "post": {
+        "tags": [
+          "预订与候补"
+        ],
+        "summary": "取消预订、退出候补或放弃资格",
+        "operationId": "cancelBooking",
+        "description": "学生本人。预订截止前允许取消 WAITING、OFFERED 和 RESERVED。取消后不能再次参与同一批次。重复取消同一已取消记录不会再次释放名额。冷却不影响有效取消。",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/BookingId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "已取消。若释放了份额，系统会在同一数据库事务内为符合条件的候补者保留名额。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Success"
+                },
+                "example": {
+                  "ok": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "#/components/responses/LoginRequired"
+          },
+          "403": {
+            "description": "检查会话、请求头与操作权限。错误码包括 CSRF、FORBIDDEN、NOT_OWNER。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "examples": {
+                  "CSRF": {
+                    "summary": "会话已刷新，请重新加载页面",
+                    "value": {
+                      "code": "CSRF",
+                      "message": "会话已刷新，请重新加载页面"
+                    }
+                  },
+                  "FORBIDDEN": {
+                    "summary": "当前账号没有该操作权限",
+                    "value": {
+                      "code": "FORBIDDEN",
+                      "message": "当前账号没有该操作权限",
+                      "resumeAt": null
+                    }
+                  },
+                  "NOT_OWNER": {
+                    "summary": "只能操作本人的预订。",
+                    "value": {
+                      "code": "NOT_OWNER",
+                      "message": "只能操作本人的预订。",
+                      "resumeAt": null
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/BookingNotFound"
+          },
+          "409": {
+            "description": "请先刷新页面状态，再根据当前记录决定下一步。错误码包括 BATCH_CLOSED、CANNOT_CANCEL、DUPLICATE。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "examples": {
+                  "BATCH_CLOSED": {
+                    "summary": "已过预订截止时间。",
+                    "value": {
+                      "code": "BATCH_CLOSED",
+                      "message": "已过预订截止时间。",
+                      "resumeAt": null
+                    }
+                  },
+                  "CANNOT_CANCEL": {
+                    "summary": "这条记录已结束，无法取消。",
+                    "value": {
+                      "code": "CANNOT_CANCEL",
+                      "message": "这条记录已结束，无法取消。",
+                      "resumeAt": null
+                    }
+                  },
+                  "DUPLICATE": {
+                    "summary": "记录已存在，请刷新后确认",
+                    "value": {
+                      "code": "DUPLICATE",
+                      "message": "记录已存在，请刷新后确认",
+                      "resumeAt": null
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/bookings/{id}/confirm": {
+      "post": {
+        "tags": [
+          "预订与候补"
+        ],
+        "summary": "确认递补并生成取餐码",
+        "operationId": "confirmOffer",
+        "description": "学生本人。仅可在 offerUntil 之前确认 OFFERED 资格。截止为获得资格后 5 分钟与预订截止两者中的较早时刻。逾期请求可能同时完成下一人递补。",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/BookingId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "沿用原参与记录编号，状态变为 RESERVED。刷新 state 查看取餐码。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Success"
+                },
+                "example": {
+                  "ok": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "#/components/responses/LoginRequired"
+          },
+          "403": {
+            "description": "检查会话、请求头与操作权限。错误码包括 CSRF、FORBIDDEN、NOT_OWNER、NO_SHOW_COOLDOWN。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "examples": {
+                  "CSRF": {
+                    "summary": "会话已刷新，请重新加载页面",
+                    "value": {
+                      "code": "CSRF",
+                      "message": "会话已刷新，请重新加载页面"
+                    }
+                  },
+                  "FORBIDDEN": {
+                    "summary": "当前账号没有该操作权限",
+                    "value": {
+                      "code": "FORBIDDEN",
+                      "message": "当前账号没有该操作权限",
+                      "resumeAt": null
+                    }
+                  },
+                  "NOT_OWNER": {
+                    "summary": "只能操作本人的预订。",
+                    "value": {
+                      "code": "NOT_OWNER",
+                      "message": "只能操作本人的预订。",
+                      "resumeAt": null
+                    }
+                  },
+                  "NO_SHOW_COOLDOWN": {
+                    "summary": "多次未取餐，暂停新申请。恢复时间为 2031-04-08 19:00:00。",
+                    "value": {
+                      "code": "NO_SHOW_COOLDOWN",
+                      "message": "多次未取餐，暂停新申请。恢复时间为 2031-04-08 19:00:00。",
+                      "resumeAt": "2031-04-08T11:00:00Z"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/BookingNotFound"
+          },
+          "409": {
+            "description": "请先刷新页面状态，再根据当前记录决定下一步。错误码包括 BATCH_CLOSED、OFFER_UNAVAILABLE、DUPLICATE。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "examples": {
+                  "BATCH_CLOSED": {
+                    "summary": "已过预订截止时间。",
+                    "value": {
+                      "code": "BATCH_CLOSED",
+                      "message": "已过预订截止时间。",
+                      "resumeAt": null
+                    }
+                  },
+                  "OFFER_UNAVAILABLE": {
+                    "summary": "当前没有可确认的递补资格。",
+                    "value": {
+                      "code": "OFFER_UNAVAILABLE",
+                      "message": "当前没有可确认的递补资格。",
+                      "resumeAt": null
+                    }
+                  },
+                  "DUPLICATE": {
+                    "summary": "记录已存在，请刷新后确认",
+                    "value": {
+                      "code": "DUPLICATE",
+                      "message": "记录已存在，请刷新后确认",
+                      "resumeAt": null
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/notifications/read": {
+      "post": {
+        "tags": [
+          "预订与候补"
+        ],
+        "summary": "将本人通知全部标为已读",
+        "operationId": "markNotificationsRead",
+        "description": "学生。修改所有已送达且尚未阅读的通知。后续新到的通知仍显示为未读。",
+        "responses": {
+          "200": {
+            "description": "已更新本人通知。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Success"
+                },
+                "example": {
+                  "ok": true
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/LoginRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Denied"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/pickups/redeem": {
+      "post": {
+        "tags": [
+          "商家"
+        ],
+        "summary": "核销本店取餐码",
+        "operationId": "redeemPickup",
+        "description": "商家。线下收款后提交。仅在 pickupStart ≤ now < pickupEnd 时对本店 RESERVED 记录核销一次，核销成功后状态为 PICKED_UP。取餐时限已过的预订会先转为 NO_SHOW。",
+        "requestBody": {
+          "required": true,
+          "description": "请使用学生本人 state 中仍处于 RESERVED 状态的 pickupCode。",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Ticket"
+              },
+              "example": {
+                "pickupCode": "01234567"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "已完成核销。返回餐品名称及应收金额，金额单位为分。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Redeemed"
+                },
+                "example": {
+                  "ok": true,
+                  "title": "晚间面包盲盒",
+                  "priceCents": 690
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "取餐码应为 8 位数字字符串。错误码包括 INVALID_INPUT、INVALID_CODE。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "examples": {
+                  "INVALID_INPUT": {
+                    "summary": "请检查必填项、长度、时间和数字格式",
+                    "value": {
+                      "code": "INVALID_INPUT",
+                      "message": "请检查必填项、长度、时间和数字格式",
+                      "resumeAt": null
+                    }
+                  },
+                  "INVALID_CODE": {
+                    "summary": "请输入 8 位数字取餐码。",
+                    "value": {
+                      "code": "INVALID_CODE",
+                      "message": "请输入 8 位数字取餐码。",
+                      "resumeAt": null
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/LoginRequired"
+          },
+          "403": {
+            "description": "检查会话、请求头与操作权限。错误码包括 CSRF、FORBIDDEN、WRONG_STORE。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "examples": {
+                  "CSRF": {
+                    "summary": "会话已刷新，请重新加载页面",
+                    "value": {
+                      "code": "CSRF",
+                      "message": "会话已刷新，请重新加载页面"
+                    }
+                  },
+                  "FORBIDDEN": {
+                    "summary": "当前账号没有该操作权限",
+                    "value": {
+                      "code": "FORBIDDEN",
+                      "message": "当前账号没有该操作权限",
+                      "resumeAt": null
+                    }
+                  },
+                  "WRONG_STORE": {
+                    "summary": "只能核销本店的预订。",
+                    "value": {
+                      "code": "WRONG_STORE",
+                      "message": "只能核销本店的预订。",
+                      "resumeAt": null
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "找不到对应的取餐码。错误码包括 CODE_NOT_FOUND。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "examples": {
+                  "CODE_NOT_FOUND": {
+                    "summary": "取餐码不存在。",
+                    "value": {
+                      "code": "CODE_NOT_FOUND",
+                      "message": "取餐码不存在。",
+                      "resumeAt": null
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "请先刷新页面状态，再根据当前记录决定下一步。错误码包括 ALREADY_PICKED_UP、CODE_INACTIVE、OUTSIDE_PICKUP_WINDOW、DUPLICATE。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "examples": {
+                  "ALREADY_PICKED_UP": {
+                    "summary": "该订单已领取，不能重复核销。",
+                    "value": {
+                      "code": "ALREADY_PICKED_UP",
+                      "message": "该订单已领取，不能重复核销。",
+                      "resumeAt": null
+                    }
+                  },
+                  "CODE_INACTIVE": {
+                    "summary": "取餐码已失效。",
+                    "value": {
+                      "code": "CODE_INACTIVE",
+                      "message": "取餐码已失效。",
+                      "resumeAt": null
+                    }
+                  },
+                  "OUTSIDE_PICKUP_WINDOW": {
+                    "summary": "当前不在取餐时段内。",
+                    "value": {
+                      "code": "OUTSIDE_PICKUP_WINDOW",
+                      "message": "当前不在取餐时段内。",
+                      "resumeAt": null
+                    }
+                  },
+                  "DUPLICATE": {
+                    "summary": "记录已存在，请刷新后确认",
+                    "value": {
+                      "code": "DUPLICATE",
+                      "message": "记录已存在，请刷新后确认",
+                      "resumeAt": null
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/demo/advance": {
+      "post": {
+        "tags": [
+          "演示环境"
+        ],
+        "summary": "推进全局演示时间",
+        "operationId": "advanceDemo",
+        "description": "仅演示账号。会影响所有用户的预订、确认时限、取餐和冷却，并立即结算过期记录。若没有仍开放的批次，会补充新示例批次。时钟继续按真实速度走动。",
+        "requestBody": {
+          "required": true,
+          "description": "例如推进 5 分钟观察未确认名额顺延。",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Jump"
+              },
+              "example": {
+                "minutes": 5
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "已推进演示时间。刷新 state 查看 now 和各项状态。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Success"
+                },
+                "example": {
+                  "ok": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请使用 1 至 10080 的整数分钟数。错误码包括 INVALID_INPUT、INVALID_TIME。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "examples": {
+                  "INVALID_INPUT": {
+                    "summary": "请检查必填项、长度、时间和数字格式",
+                    "value": {
+                      "code": "INVALID_INPUT",
+                      "message": "请检查必填项、长度、时间和数字格式",
+                      "resumeAt": null
+                    }
+                  },
+                  "INVALID_TIME": {
+                    "summary": "每次可推进 1 分钟至 7 天",
+                    "value": {
+                      "code": "INVALID_TIME",
+                      "message": "每次可推进 1 分钟至 7 天",
+                      "resumeAt": null
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/LoginRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/DemoDenied"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/demo/reset": {
+      "post": {
+        "tags": [
+          "演示环境"
+        ],
+        "summary": "清除全部业务记录并重置演示",
+        "operationId": "resetDemo",
+        "description": "仅演示管理员。此操作会删除所有用户的批次、参与记录、业务事件和通知，重置时间并重建样例，保留门店及账号。无法撤销。只在专用演示库使用，避免将此请求放入自动化批量运行。",
+        "responses": {
+          "200": {
+            "description": "已重建示例数据。请刷新 state 获取新的批次及记录编号。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Success"
+                },
+                "example": {
+                  "ok": true
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/LoginRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/DemoDenied"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "SessionCookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "JSESSIONID",
+        "description": "由服务端创建的 HttpOnly 会话 Cookie。默认空闲 2 小时后超时。"
+      },
+      "CsrfToken": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-CSRF-Token",
+        "description": "与当前 Cookie 匹配的 state.csrfToken。每次会话切换后重新获取。"
+      }
+    },
+    "headers": {
+      "SessionCookie": {
+        "description": "建立或轮换会话时写入 JSESSIONID。已有有效会话时此响应头可能缺省。",
+        "schema": {
+          "type": "string"
+        }
+      }
+    },
+    "parameters": {
+      "BatchId": {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "取自 state.batches[].id 的批次编号。",
+        "schema": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "example": 41
+      },
+      "BookingId": {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "取自 state.bookings[].id 的本人参与记录编号。",
+        "schema": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "example": 72
+      }
+    },
+    "responses": {
+      "SignedIn": {
+        "description": "会话编号已轮换。请保留新 Cookie 并再次获取页面状态。",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Success"
+            },
+            "example": {
+              "ok": true
+            }
+          }
+        },
+        "headers": {
+          "Set-Cookie": {
+            "$ref": "#/components/headers/SessionCookie"
+          }
+        }
+      },
+      "InvalidInput": {
+        "description": "请求体或路径参数格式有误。错误码包括 INVALID_INPUT。",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ApiError"
+            },
+            "examples": {
+              "INVALID_INPUT": {
+                "summary": "请检查必填项、长度、时间和数字格式",
+                "value": {
+                  "code": "INVALID_INPUT",
+                  "message": "请检查必填项、长度、时间和数字格式",
+                  "resumeAt": null
+                }
+              }
+            }
+          }
+        }
+      },
+      "LoginRequired": {
+        "description": "登录后重试。错误码包括 LOGIN_REQUIRED、SESSION_EXPIRED。",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ApiError"
+            },
+            "examples": {
+              "LOGIN_REQUIRED": {
+                "summary": "请先登录",
+                "value": {
+                  "code": "LOGIN_REQUIRED",
+                  "message": "请先登录",
+                  "resumeAt": null
+                }
+              },
+              "SESSION_EXPIRED": {
+                "summary": "请重新登录",
+                "value": {
+                  "code": "SESSION_EXPIRED",
+                  "message": "请重新登录",
+                  "resumeAt": null
+                }
+              }
+            }
+          }
+        }
+      },
+      "InvalidCsrf": {
+        "description": "保留 Cookie 并重新调用 GET /api/state，取得当前令牌。错误码包括 CSRF。",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ApiError"
+            },
+            "examples": {
+              "CSRF": {
+                "summary": "会话已刷新，请重新加载页面",
+                "value": {
+                  "code": "CSRF",
+                  "message": "会话已刷新，请重新加载页面"
+                }
+              }
+            }
+          }
+        }
+      },
+      "Denied": {
+        "description": "检查会话、请求头与操作权限。错误码包括 CSRF、FORBIDDEN。",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ApiError"
+            },
+            "examples": {
+              "CSRF": {
+                "summary": "会话已刷新，请重新加载页面",
+                "value": {
+                  "code": "CSRF",
+                  "message": "会话已刷新，请重新加载页面"
+                }
+              },
+              "FORBIDDEN": {
+                "summary": "当前账号没有该操作权限",
+                "value": {
+                  "code": "FORBIDDEN",
+                  "message": "当前账号没有该操作权限",
+                  "resumeAt": null
+                }
+              }
+            }
+          }
+        }
+      },
+      "CannotApply": {
+        "description": "检查会话、请求头与操作权限。错误码包括 CSRF、FORBIDDEN、NO_SHOW_COOLDOWN。",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ApiError"
+            },
+            "examples": {
+              "CSRF": {
+                "summary": "会话已刷新，请重新加载页面",
+                "value": {
+                  "code": "CSRF",
+                  "message": "会话已刷新，请重新加载页面"
+                }
+              },
+              "FORBIDDEN": {
+                "summary": "当前账号没有该操作权限",
+                "value": {
+                  "code": "FORBIDDEN",
+                  "message": "当前账号没有该操作权限",
+                  "resumeAt": null
+                }
+              },
+              "NO_SHOW_COOLDOWN": {
+                "summary": "多次未取餐，暂停新申请。恢复时间为 2031-04-08 19:00:00。",
+                "value": {
+                  "code": "NO_SHOW_COOLDOWN",
+                  "message": "多次未取餐，暂停新申请。恢复时间为 2031-04-08 19:00:00。",
+                  "resumeAt": "2031-04-08T11:00:00Z"
+                }
+              }
+            }
+          }
+        }
+      },
+      "DemoDenied": {
+        "description": "检查会话、请求头与操作权限。错误码包括 CSRF、FORBIDDEN、DEMO_ONLY、DEMO_DISABLED。",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ApiError"
+            },
+            "examples": {
+              "CSRF": {
+                "summary": "会话已刷新，请重新加载页面",
+                "value": {
+                  "code": "CSRF",
+                  "message": "会话已刷新，请重新加载页面"
+                }
+              },
+              "FORBIDDEN": {
+                "summary": "当前账号没有该操作权限",
+                "value": {
+                  "code": "FORBIDDEN",
+                  "message": "当前账号没有该操作权限",
+                  "resumeAt": null
+                }
+              },
+              "DEMO_ONLY": {
+                "summary": "仅限演示账号",
+                "value": {
+                  "code": "DEMO_ONLY",
+                  "message": "仅限演示账号",
+                  "resumeAt": null
+                }
+              },
+              "DEMO_DISABLED": {
+                "summary": "演示功能已关闭",
+                "value": {
+                  "code": "DEMO_DISABLED",
+                  "message": "演示功能已关闭",
+                  "resumeAt": null
+                }
+              }
+            }
+          }
+        }
+      },
+      "BatchNotFound": {
+        "description": "该批次不存在。错误码包括 BATCH_NOT_FOUND。",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ApiError"
+            },
+            "examples": {
+              "BATCH_NOT_FOUND": {
+                "summary": "找不到该批次。",
+                "value": {
+                  "code": "BATCH_NOT_FOUND",
+                  "message": "找不到该批次。",
+                  "resumeAt": null
+                }
+              }
+            }
+          }
+        }
+      },
+      "BookingNotFound": {
+        "description": "该参与记录不存在。错误码包括 BOOKING_NOT_FOUND。",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ApiError"
+            },
+            "examples": {
+              "BOOKING_NOT_FOUND": {
+                "summary": "找不到该预订。",
+                "value": {
+                  "code": "BOOKING_NOT_FOUND",
+                  "message": "找不到该预订。",
+                  "resumeAt": null
+                }
+              }
+            }
+          }
+        }
+      },
+      "Conflict": {
+        "description": "请先刷新页面状态，再根据当前记录决定下一步。错误码包括 DUPLICATE。",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ApiError"
+            },
+            "examples": {
+              "DUPLICATE": {
+                "summary": "记录已存在，请刷新后确认",
+                "value": {
+                  "code": "DUPLICATE",
+                  "message": "记录已存在，请刷新后确认",
+                  "resumeAt": null
+                }
+              }
+            }
+          }
+        }
+      },
+      "ServerError": {
+        "description": "服务器处理请求时发生异常。错误码包括 SERVER_ERROR。",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ApiError"
+            },
+            "examples": {
+              "SERVER_ERROR": {
+                "summary": "服务未能完成操作，请刷新重试",
+                "value": {
+                  "code": "SERVER_ERROR",
+                  "message": "服务未能完成操作，请刷新重试",
+                  "resumeAt": null
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "Credentials": {
+        "type": "object",
+        "description": "登录凭据。账号会先去除首尾空白并转为小写。",
+        "required": [
+          "username",
+          "password"
+        ],
+        "properties": {
+          "username": {
+            "type": "string",
+            "description": "账号。",
+            "maxLength": 24,
+            "minLength": 1,
+            "pattern": "\\S"
+          },
+          "password": {
+            "type": "string",
+            "description": "账号密码。",
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "\\S",
+            "format": "password",
+            "writeOnly": true
+          }
+        }
+      },
+      "Registration": {
+        "type": "object",
+        "description": "新注册用户仅能成为学生。",
+        "required": [
+          "username",
+          "password",
+          "name"
+        ],
+        "properties": {
+          "username": {
+            "type": "string",
+            "description": "3 至 24 位字母、数字或下划线，忽略大小写。",
+            "pattern": "^[A-Za-z0-9_]{3,24}$",
+            "minLength": 3,
+            "maxLength": 24
+          },
+          "password": {
+            "type": "string",
+            "description": "密码至少 8 个字符。",
+            "maxLength": 64,
+            "minLength": 8,
+            "pattern": "\\S",
+            "format": "password",
+            "writeOnly": true
+          },
+          "name": {
+            "type": "string",
+            "description": "页面显示的昵称。",
+            "maxLength": 24,
+            "minLength": 1,
+            "pattern": "\\S"
+          }
+        }
+      },
+      "BatchForm": {
+        "type": "object",
+        "description": "单个门店的一批同价余餐。按服务器时钟检查 now < closeAt ≤ pickupStart < pickupEnd。",
+        "required": [
+          "title",
+          "category",
+          "description",
+          "allergens",
+          "priceCents",
+          "originalPriceCents",
+          "capacity",
+          "closeAt",
+          "pickupStart",
+          "pickupEnd"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "商家发布的批次名称。",
+            "maxLength": 50,
+            "minLength": 1,
+            "pattern": "\\S"
+          },
+          "category": {
+            "type": "string",
+            "description": "依次对应烘焙、饮品、简餐、水果、甜点和轻食。",
+            "enum": [
+              "bread",
+              "coffee",
+              "meal",
+              "fruit",
+              "dessert",
+              "salad"
+            ]
+          },
+          "description": {
+            "type": "string",
+            "description": "说明可能包含的餐品和数量。",
+            "maxLength": 300,
+            "minLength": 1,
+            "pattern": "\\S"
+          },
+          "allergens": {
+            "type": "string",
+            "description": "商家填写的过敏原说明。",
+            "maxLength": 150,
+            "minLength": 1,
+            "pattern": "\\S"
+          },
+          "priceCents": {
+            "type": "integer",
+            "format": "int32",
+            "description": "每份到店应付金额，以人民币分计。",
+            "minimum": 1,
+            "maximum": 1000000
+          },
+          "originalPriceCents": {
+            "type": "integer",
+            "format": "int32",
+            "description": "原价，以人民币分计。不得低于余餐价。",
+            "minimum": 1,
+            "maximum": 1000000
+          },
+          "capacity": {
+            "type": "integer",
+            "format": "int32",
+            "description": "本批次固定发布份数。",
+            "minimum": 1,
+            "maximum": 300
+          },
+          "closeAt": {
+            "type": "string",
+            "description": "预订、候补、确认及取消的截止时刻，不包含该时刻。",
+            "format": "date-time"
+          },
+          "pickupStart": {
+            "type": "string",
+            "description": "允许开始核销的时刻，包含该时刻。",
+            "format": "date-time"
+          },
+          "pickupEnd": {
+            "type": "string",
+            "description": "取餐窗口结束时刻，不包含该时刻。",
+            "format": "date-time"
+          }
+        }
+      },
+      "Ticket": {
+        "type": "object",
+        "description": "商家从学生处获取的取餐凭证。",
+        "required": [
+          "pickupCode"
+        ],
+        "properties": {
+          "pickupCode": {
+            "type": "string",
+            "description": "8 位取餐码，按字符串传送，保留前导零。",
+            "pattern": "^[0-9]{8}$",
+            "minLength": 8,
+            "maxLength": 8
+          }
+        }
+      },
+      "Jump": {
+        "type": "object",
+        "description": "按分钟推进所有用户共享的演示时钟。",
+        "required": [
+          "minutes"
+        ],
+        "properties": {
+          "minutes": {
+            "type": "integer",
+            "format": "int32",
+            "description": "正整数，单次最多推进 7 天。",
+            "minimum": 1,
+            "maximum": 10080
+          }
+        }
+      },
+      "Success": {
+        "type": "object",
+        "description": "操作已成功。具体预订、排位及取餐码通过 GET /api/state 获取。",
+        "required": [
+          "ok"
+        ],
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "description": "成功时为 true。",
+            "enum": [
+              true
+            ]
+          }
+        }
+      },
+      "Published": {
+        "type": "object",
+        "description": "新建批次。",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "新批次编号。"
+          }
+        }
+      },
+      "Redeemed": {
+        "type": "object",
+        "description": "核销成功的门店回执。",
+        "required": [
+          "ok",
+          "title",
+          "priceCents"
+        ],
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "description": "成功时为 true。",
+            "enum": [
+              true
+            ]
+          },
+          "title": {
+            "type": "string",
+            "description": "商家发布的批次名称。",
+            "maxLength": 50,
+            "minLength": 1,
+            "pattern": "\\S"
+          },
+          "priceCents": {
+            "type": "integer",
+            "format": "int32",
+            "description": "每份到店应付金额，以人民币分计。",
+            "minimum": 1,
+            "maximum": 1000000
+          }
+        }
+      },
+      "UserView": {
+        "type": "object",
+        "description": "当前会话的账号。匿名时为 null。",
+        "required": [
+          "id",
+          "username",
+          "name",
+          "role",
+          "storeId",
+          "storeName"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "账号编号。"
+          },
+          "username": {
+            "type": "string",
+            "description": "登录名。"
+          },
+          "name": {
+            "type": "string",
+            "description": "显示名。"
+          },
+          "role": {
+            "type": "string",
+            "description": "用于展示对应角色的页面，服务端仍会检查每次操作权限。",
+            "enum": [
+              "STUDENT",
+              "MERCHANT",
+              "ADMIN"
+            ]
+          },
+          "storeId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "商家所属门店编号，非商家为 null。",
+            "nullable": true
+          },
+          "storeName": {
+            "type": "string",
+            "description": "门店名称，非商家为 null。",
+            "nullable": true
+          }
+        },
+        "nullable": true
+      },
+      "Policy": {
+        "type": "object",
+        "description": "当前部署的跨门店未取餐规则。示例值为默认配置。",
+        "required": [
+          "limit",
+          "windowDays",
+          "cooldownDays"
+        ],
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "format": "int32",
+            "description": "触发冷却所需的未取餐笔数。",
+            "minimum": 1,
+            "example": 3
+          },
+          "windowDays": {
+            "type": "integer",
+            "format": "int32",
+            "description": "向前滚动统计的天数，左开右闭。",
+            "minimum": 1,
+            "example": 30
+          },
+          "cooldownDays": {
+            "type": "integer",
+            "format": "int32",
+            "description": "冷却天数，每天按 24 小时计算。",
+            "minimum": 1,
+            "example": 7
+          }
+        }
+      },
+      "Decision": {
+        "type": "object",
+        "description": "学生跨店预订资格，其他角色和匿名访问为 null。",
+        "required": [
+          "canBook",
+          "countedNoShows",
+          "resumeAt"
+        ],
+        "properties": {
+          "canBook": {
+            "type": "boolean",
+            "description": "能否发起新预订、候补或确认递补。已确认订单的核销和有效取消不受此限制。"
+          },
+          "countedNoShows": {
+            "type": "integer",
+            "format": "int32",
+            "description": "当前轮次在统计窗口内有效的未取餐次数。触发冷却后清零，历史记录保留。",
+            "minimum": 0
+          },
+          "resumeAt": {
+            "type": "string",
+            "description": "仅在冷却期有值。到达该时刻即可发起新的申请。",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "nullable": true
+      },
+      "BatchView": {
+        "description": "批次信息及实时汇总。与请求字段同名的时间仍保留原始值，查询结果可能包含已截止的历史批次。",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/BatchForm"
+          },
+          {
+            "type": "object",
+            "description": "门店与库存。",
+            "required": [
+              "id",
+              "storeId",
+              "storeName",
+              "location",
+              "available",
+              "waiting",
+              "offered",
+              "reserved",
+              "pickedUp",
+              "noShow"
+            ],
+            "properties": {
+              "id": {
+                "type": "integer",
+                "format": "int64",
+                "description": "批次编号，用于预订或加入候补。"
+              },
+              "storeId": {
+                "type": "integer",
+                "format": "int64",
+                "description": "发布门店编号。"
+              },
+              "storeName": {
+                "type": "string",
+                "description": "门店名称。"
+              },
+              "location": {
+                "type": "string",
+                "description": "取餐地点。"
+              },
+              "available": {
+                "type": "integer",
+                "format": "int32",
+                "description": "截止前为总份数减去待确认、已预订和已领取份数，截止后为 0。",
+                "minimum": 0
+              },
+              "waiting": {
+                "type": "integer",
+                "format": "int32",
+                "description": "候补人数，不占库存。",
+                "minimum": 0
+              },
+              "offered": {
+                "type": "integer",
+                "format": "int32",
+                "description": "递补待确认的占位份数。",
+                "minimum": 0
+              },
+              "reserved": {
+                "type": "integer",
+                "format": "int32",
+                "description": "已预订且尚未核销的份数。",
+                "minimum": 0
+              },
+              "pickedUp": {
+                "type": "integer",
+                "format": "int32",
+                "description": "已核销领取的份数。",
+                "minimum": 0
+              },
+              "noShow": {
+                "type": "integer",
+                "format": "int32",
+                "description": "已订但逾期未取的份数。",
+                "minimum": 0
+              }
+            }
+          }
+        ]
+      },
+      "MyBooking": {
+        "type": "object",
+        "description": "本人的一条参与记录。同一学生在同一批次仅有一条，递补时沿用该编号。",
+        "required": [
+          "id",
+          "batchId",
+          "status",
+          "position",
+          "offerUntil",
+          "pickupCode",
+          "reason",
+          "createdAt",
+          "fromWaitlist"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "参与记录编号，用于取消和确认。"
+          },
+          "batchId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "对应的批次编号。"
+          },
+          "status": {
+            "type": "string",
+            "description": "WAITING 为排队，OFFERED 为限时占位，RESERVED 为已预订，PICKED_UP 为已领取，CANCELLED 为主动退出，EXPIRED 为候补失效，NO_SHOW 为已预订但逾期未取。",
+            "enum": [
+              "WAITING",
+              "OFFERED",
+              "RESERVED",
+              "PICKED_UP",
+              "CANCELLED",
+              "EXPIRED",
+              "NO_SHOW"
+            ]
+          },
+          "position": {
+            "type": "integer",
+            "format": "int32",
+            "description": "仅 WAITING 有值，队首为 1。",
+            "minimum": 1,
+            "nullable": true
+          },
+          "offerUntil": {
+            "type": "string",
+            "description": "仅 OFFERED 有值。到点即失效。",
+            "format": "date-time",
+            "nullable": true
+          },
+          "pickupCode": {
+            "type": "string",
+            "description": "8 位取餐码，按字符串传送，保留前导零。",
+            "pattern": "^[0-9]{8}$",
+            "minLength": 8,
+            "maxLength": 8,
+            "nullable": true
+          },
+          "reason": {
+            "type": "string",
+            "description": "取消、资格失效或逾期未取的原因。",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "首次申请的时刻。",
+            "format": "date-time"
+          },
+          "fromWaitlist": {
+            "type": "boolean",
+            "description": "最初是否通过候补进入该批次。"
+          }
+        }
+      },
+      "Message": {
+        "type": "object",
+        "description": "通过消息队列异步投递的本人站内消息。",
+        "required": [
+          "id",
+          "message",
+          "createdAt",
+          "read"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "通知编号。"
+          },
+          "message": {
+            "type": "string",
+            "description": "通知正文。"
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "业务事件发生时刻。",
+            "format": "date-time"
+          },
+          "read": {
+            "type": "boolean",
+            "description": "是否已读。"
+          }
+        }
+      },
+      "Audit": {
+        "type": "object",
+        "description": "管理员可以查看的状态变化事件，不包含取餐码。",
+        "required": [
+          "id",
+          "batchId",
+          "bookingId",
+          "type",
+          "detail",
+          "createdAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "事件编号。"
+          },
+          "batchId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "相关批次编号。"
+          },
+          "bookingId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "相关参与记录编号。"
+          },
+          "type": {
+            "type": "string",
+            "description": "变更后的状态。WAITING 为排队，OFFERED 为限时占位，RESERVED 为已预订，PICKED_UP 为已领取，CANCELLED 为主动退出，EXPIRED 为候补失效，NO_SHOW 为已预订但逾期未取。",
+            "enum": [
+              "WAITING",
+              "OFFERED",
+              "RESERVED",
+              "PICKED_UP",
+              "CANCELLED",
+              "EXPIRED",
+              "NO_SHOW"
+            ]
+          },
+          "detail": {
+            "type": "string",
+            "description": "事件简述。"
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "事件记录时间。",
+            "format": "date-time"
+          }
+        }
+      },
+      "StoreStats": {
+        "type": "object",
+        "description": "单个门店的累计履约情况。",
+        "required": [
+          "storeName",
+          "published",
+          "pickedUp",
+          "waitlistPickups",
+          "noShows"
+        ],
+        "properties": {
+          "storeName": {
+            "type": "string",
+            "description": "门店名称。"
+          },
+          "published": {
+            "type": "integer",
+            "format": "int32",
+            "description": "所有批次的发布份数之和，包含仍开放的批次。",
+            "minimum": 0
+          },
+          "pickedUp": {
+            "type": "integer",
+            "format": "int32",
+            "description": "已核销的实际领取份数。",
+            "minimum": 0
+          },
+          "waitlistPickups": {
+            "type": "integer",
+            "format": "int32",
+            "description": "通过候补并最终领取的份数，属于 pickedUp 的子集。",
+            "minimum": 0
+          },
+          "noShows": {
+            "type": "integer",
+            "format": "int32",
+            "description": "已预订但逾期未取的份数。",
+            "minimum": 0
+          }
+        }
+      },
+      "Stats": {
+        "type": "object",
+        "description": "仅管理员可见，其他情况为 null。数量单位为份。",
+        "required": [
+          "published",
+          "pickedUp",
+          "waitlistPickups",
+          "noShows",
+          "stores"
+        ],
+        "properties": {
+          "published": {
+            "type": "integer",
+            "format": "int32",
+            "description": "所有批次的发布份数之和，包含仍开放的批次。",
+            "minimum": 0
+          },
+          "pickedUp": {
+            "type": "integer",
+            "format": "int32",
+            "description": "已核销的实际领取份数。",
+            "minimum": 0
+          },
+          "waitlistPickups": {
+            "type": "integer",
+            "format": "int32",
+            "description": "通过候补并最终领取的份数，属于 pickedUp 的子集。",
+            "minimum": 0
+          },
+          "noShows": {
+            "type": "integer",
+            "format": "int32",
+            "description": "已预订但逾期未取的份数。",
+            "minimum": 0
+          },
+          "stores": {
+            "type": "array",
+            "description": "各门店累计值。",
+            "items": {
+              "$ref": "#/components/schemas/StoreStats"
+            }
+          }
+        },
+        "nullable": true
+      },
+      "Page": {
+        "type": "object",
+        "description": "页面快照。所有时间均为带时区的瞬时值，界面以北京时间展示。",
+        "required": [
+          "now",
+          "csrfToken",
+          "demo",
+          "user",
+          "policy",
+          "eligibility",
+          "batches",
+          "bookings",
+          "notifications",
+          "events",
+          "stats"
+        ],
+        "properties": {
+          "now": {
+            "type": "string",
+            "description": "服务端当前业务时间，演示环境可能已推进。",
+            "format": "date-time"
+          },
+          "csrfToken": {
+            "type": "string",
+            "description": "当前会话的防伪令牌，后续 POST 放入 X-CSRF-Token 请求头。",
+            "format": "uuid"
+          },
+          "demo": {
+            "type": "boolean",
+            "description": "是否向当前访问者展示演示入口。匿名用户可见入口但不能直接推进时间。"
+          },
+          "user": {
+            "$ref": "#/components/schemas/UserView"
+          },
+          "policy": {
+            "$ref": "#/components/schemas/Policy"
+          },
+          "eligibility": {
+            "$ref": "#/components/schemas/Decision"
+          },
+          "batches": {
+            "type": "array",
+            "description": "商家仅能查看本店，其他访问者可查看全部批次。",
+            "items": {
+              "$ref": "#/components/schemas/BatchView"
+            }
+          },
+          "bookings": {
+            "type": "array",
+            "description": "学生本人的记录，按编号降序，其他角色为空数组。",
+            "items": {
+              "$ref": "#/components/schemas/MyBooking"
+            }
+          },
+          "notifications": {
+            "type": "array",
+            "description": "学生最近的站内消息，按事件编号降序，其他角色为空数组。",
+            "items": {
+              "$ref": "#/components/schemas/Message"
+            },
+            "maxItems": 60
+          },
+          "events": {
+            "type": "array",
+            "description": "管理员最近的状态变化，按事件编号降序，其他角色为空数组。",
+            "items": {
+              "$ref": "#/components/schemas/Audit"
+            },
+            "maxItems": 100
+          },
+          "stats": {
+            "$ref": "#/components/schemas/Stats"
+          }
+        }
+      },
+      "ApiError": {
+        "type": "object",
+        "description": "按 HTTP 状态和 code 判断处理方式。CSRF 由过滤器直接返回，只包含 code 和 message。",
+        "required": [
+          "code",
+          "message"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "稳定的业务错误码。",
+            "enum": [
+              "INVALID_INPUT",
+              "INVALID_PRICE",
+              "INVALID_WINDOW",
+              "INVALID_CODE",
+              "INVALID_TIME",
+              "BAD_LOGIN",
+              "LOGIN_REQUIRED",
+              "SESSION_EXPIRED",
+              "CSRF",
+              "FORBIDDEN",
+              "NOT_OWNER",
+              "WRONG_STORE",
+              "NO_SHOW_COOLDOWN",
+              "DEMO_ONLY",
+              "DEMO_DISABLED",
+              "BATCH_NOT_FOUND",
+              "BOOKING_NOT_FOUND",
+              "CODE_NOT_FOUND",
+              "USERNAME_TAKEN",
+              "DUPLICATE",
+              "ALREADY_PARTICIPATED",
+              "STOCK_AVAILABLE",
+              "SOLD_OUT",
+              "CANNOT_CANCEL",
+              "OFFER_UNAVAILABLE",
+              "BATCH_CLOSED",
+              "ALREADY_PICKED_UP",
+              "CODE_INACTIVE",
+              "OUTSIDE_PICKUP_WINDOW",
+              "SERVER_ERROR"
+            ]
+          },
+          "message": {
+            "type": "string",
+            "description": "可展示给用户的原因。"
+          },
+          "resumeAt": {
+            "type": "string",
+            "description": "仅 NO_SHOW_COOLDOWN 带具体恢复时刻，其他错误通常返回 null。",
+            "format": "date-time",
+            "nullable": true
+          }
+        }
+      }
+    }
+  }
+}

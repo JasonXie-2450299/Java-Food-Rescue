@@ -1,0 +1,236 @@
+
+"use strict";
+// Run against a newly seeded, isolated, throwaway instance only.
+// PowerShell: $env:BASE_URL='http://127.0.0.1:18081'; $env:FOODRESCUE_E2E='isolated'; node scripts/browser-check.cjs
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const { chromium } = require("playwright");
+const base = new URL(process.env.BASE_URL || "http://127.0.0.1:18081");
+assert.equal(process.env.FOODRESCUE_E2E, "isolated", "Set FOODRESCUE_E2E=isolated only for a fresh, disposable database.");
+assert.ok(base.protocol==="http:" && ["127.0.0.1","localhost"].includes(base.hostname)
+  && base.port && base.port!=="8080" && base.pathname==="/" && !base.username && !base.password && !base.search && !base.hash,
+  "BASE_URL must be a loopback test origin with a dedicated, non-default port.");
+const work = path.resolve(__dirname, "..", "work");
+const problems=[];
+const chrome = [
+  path.join(process.env.PROGRAMFILES || "C:\\Program Files","Google","Chrome","Application","chrome.exe"),
+  path.join(process.env["PROGRAMFILES(X86)"] || "C:\\Program Files (x86)","Google","Chrome","Application","chrome.exe"),
+  path.join(process.env.LOCALAPPDATA || "C:\\Users\\Default\\AppData\\Local","Google","Chrome","Application","chrome.exe")
+].find(p=>fs.existsSync(p));
+const waitVisible = async (p,selector)=>p.locator(selector).first().waitFor({state:"visible"});
+const tap = async (p,action)=>p.locator(`[data-action="${action}"]`).first().click();
+async function state(p){
+  const r=await p.request.get(base.origin+"/api/state",{maxRedirects:0});
+  assert.equal(r.status(),200);
+  return r.json();
+}
+async function shot(p,name){
+  await p.evaluate(async()=>{
+    await document.fonts.ready;
+    await Promise.all(Array.from(document.images).map(el=>el.decode()));
+    window.scrollTo(0,0);
+  });
+  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),name+": page overflows viewport");
+  await p.screenshot({path:path.join(work,"ui-"+name+".png"),fullPage:true,animations:"disabled",style:"#notice{visibility:hidden}"});
+}
+async function clickWrite(p,endpoint,click){
+  const [response]=await Promise.all([
+    p.waitForResponse(r=>r.url()===base.origin+"/api/"+endpoint && r.request().method()==="POST"),
+    click()
+  ]);
+  assert.ok(response.ok(),`${endpoint}: ${response.status()} ${await response.text()}`);
+}
+async function selectRole(p,username,landing){
+  await tap(p,"switch");
+  await clickWrite(p,"login",()=>p.locator(`[data-action="quick"][data-id="${username}"]`).click());
+  await waitVisible(p,".profile");
+  await waitVisible(p,landing);
+  assert.equal((await state(p)).user.username,username);
+}
+async function go(p,hash,selector){
+  await p.locator(`#nav a[href="#${hash}"]`).click();
+  await waitVisible(p,selector);
+}
+async function run(){
+  const browser=await chromium.launch(chrome?{headless:true,executablePath:chrome}:{headless:true,channel:"chrome"});
+  try{
+    async function session(mobile=false){
+      const ctx=await browser.newContext({locale:"zh-CN",timezoneId:"Asia/Shanghai",viewport:mobile?{width:390,height:844}:{width:1440,height:950},isMobile:mobile,hasTouch:mobile});
+      await ctx.route("**/*",route=>{
+        const url=new URL(route.request().url());
+        if(url.origin!==base.origin||url.pathname==="/api/demo/reset")return route.abort();
+        return route.continue();
+      });
+      const p=await ctx.newPage();p.setDefaultTimeout(18000);
+      p.on("pageerror",e=>problems.push(e.message));
+      p.on("response",r=>{if(r.status()>=400)problems.push(`${r.status()} ${r.url()}`)});
+      await p.goto(base.origin,{waitUntil:"domcontentloaded"});
+      await waitVisible(p,".box-card");
+      return p;
+    }
+    fs.mkdirSync(work,{recursive:true});
+    const lin=await session(),stock=await state(lin);
+    assert.ok(stock.demo===true&&stock.user===null,"Only anonymous demo instances may be tested.");
+    const open=stock.batches.filter(b=>Date.parse(b.closeAt)>Date.parse(stock.now));
+    assert.equal(open.length,6,"Expected the six original, open demo batches.");
+    const box=open[0];
+    assert.equal(box.title,"晚间面包盲盒");
+    assert.equal(box.storeName,"校园面包房");
+    assert.ok(stock.batches.length===11&&box.available===1&&box.capacity===1&&box.priceCents===690);
+    assert.ok(open.every(b=>b.available===b.capacity&&!b.waiting&&!b.offered&&!b.reserved&&!b.pickedUp&&!b.noShow));
+    assert.ok(stock.batches.filter(b=>b.noShow===1).length===5,"Expected exactly five historical misses.");
+    assert.ok(Date.parse(box.closeAt)-Date.parse(stock.now)>2*60*1000,"Use a newly started test database.");
+    await shot(lin,"market");
+    const admin=await session();
+    await selectRole(admin,"admin",".metrics");
+    const initial=await state(admin);
+    assert.equal(initial.events.length,0,"Existing demo activity detected. Refusing to alter it.");
+    assert.equal(initial.stats.pickedUp,0);
+    assert.equal(initial.stats.noShows,5);
+    await selectRole(lin,"lin",".products");
+    const bid=box.id;
+    const card=`.box-card [data-action="choose"][data-id="${bid}"]`;
+    await lin.locator(card).click();
+    await waitVisible(lin,'[data-action="reserve"]');
+    await shot(lin,"detail");
+    await clickWrite(lin,`batches/${bid}/reserve`,()=>tap(lin,"reserve"));
+    await waitVisible(lin,".ticket");
+    await lin.locator('#modal [data-action="mine"]').click();
+    await waitVisible(lin,".pickup strong");
+    const linBooking=(await state(lin)).bookings.find(b=>b.batchId===bid);
+    assert.equal(linBooking.status,"RESERVED");
+    await shot(lin,"reserved");
+    const zhou=await session();
+    await selectRole(zhou,"zhou",".products");
+    await zhou.locator(card).click();
+    await clickWrite(zhou,`batches/${bid}/waitlist`,()=>tap(zhou,"waitlist"));
+    await waitVisible(zhou,".ticket");
+    await zhou.locator('#modal [data-action="mine"]').click();
+    await waitVisible(zhou,".position");
+    const candidate=(await state(zhou)).bookings.find(b=>b.batchId===bid);
+    assert.equal(candidate.status,"WAITING");assert.equal(candidate.position,1);
+    await shot(zhou,"waiting");
+    await tap(lin,"cancel");
+    await clickWrite(lin,`bookings/${linBooking.id}/cancel`,()=>tap(lin,"cancelYes"));
+    await waitVisible(lin,".empty");
+    assert.equal((await state(lin)).bookings[0].status,"CANCELLED");
+
+    await go(lin,"market",`[data-action="past"][data-id="${bid}"]`);
+    assert.equal(await lin.locator(card).count(),0);
+    await lin.locator(`[data-action="past"][data-id="${bid}"]`).click();
+    await waitVisible(lin,`#record-${bid}`);
+    assert.match(await lin.locator(`#record-${bid}`).innerText(),/已取消/);
+    await zhou.reload();
+    await waitVisible(zhou,".countdown");
+    assert.equal((await state(zhou)).bookings[0].status,"OFFERED");
+    await shot(zhou,"offered");
+    await clickWrite(zhou,`bookings/${candidate.id}/confirm`,()=>tap(zhou,"confirm"));
+    await waitVisible(zhou,".pickup strong");
+    const code=(await zhou.locator(".pickup strong").textContent()).trim();
+    assert.match(code,/^[0-9]{8}$/);
+    const bakery=await session();
+    await selectRole(bakery,"bakery",".shop-card");
+    await shot(bakery,"merchant");
+    await tap(bakery,"clock");
+    await clickWrite(bakery,"demo/advance",()=>bakery.locator('[data-action="advance"][data-id="30"]').click());
+    await bakery.waitForFunction(()=>!document.body.classList.contains("busy"));
+    await tap(bakery,"close");
+    await go(bakery,"redeem","#redeem");
+    await bakery.locator('[name="pickupCode"]').fill(code);
+    await clickWrite(bakery,"pickups/redeem",()=>bakery.locator("#redeem button").click());
+    await waitVisible(bakery,"#redeem-result .hint");
+
+    const receipt=await bakery.locator("#redeem-result").innerText();
+    assert.ok(receipt.includes("领取成功")&&receipt.includes(box.title)&&receipt.includes("6.90")&&!receipt.includes(code));
+    assert.equal(await bakery.locator('[name="pickupCode"]').inputValue(),"");
+    await shot(bakery,"redeemed");
+    await bakery.locator('[name="pickupCode"]').fill(code);
+    assert.equal(await bakery.locator("#redeem-result .hint").count(),0);
+    const [repeat]=await Promise.all([
+      bakery.waitForResponse(r=>r.url()===base.origin+"/api/pickups/redeem"&&r.request().method()==="POST"),
+      bakery.locator("#redeem button").click()
+    ]);
+    assert.equal(repeat.status(),409);
+    assert.equal((await repeat.json()).code,"ALREADY_PICKED_UP");
+    await waitVisible(bakery,"#redeem .error");
+    assert.equal(await bakery.locator("#redeem-result .hint").count(),0);
+    assert.equal(await bakery.locator('[name="pickupCode"]').inputValue(),"");
+
+    assert.equal((await state(zhou)).bookings[0].status,"PICKED_UP");
+    await admin.reload();await waitVisible(admin,".metrics");
+    const latest=await state(admin);
+    assert.equal(latest.stats.pickedUp,1);assert.equal(latest.stats.waitlistPickups,1);
+    assert.ok(latest.events.length>=5);
+    await shot(admin,"admin");
+    await go(admin,"audit",".event-list");
+    await shot(admin,"events");
+    const mobile=await session(true);
+    await shot(mobile,"mobile");
+    await tap(mobile,"login");
+    await tap(mobile,"register");
+    const username="qa_"+Date.now().toString(36);
+    await mobile.locator('#register [name="name"]').fill("测试同学");
+    await mobile.locator('#register [name="username"]').fill(username);
+    await mobile.locator('#register [name="password"]').fill("Example!"+Date.now());
+    await clickWrite(mobile,"register",()=>mobile.locator("#register button").click());
+    await waitVisible(mobile,".profile");
+    const registered=await state(mobile);
+    assert.equal(registered.user.username,username);assert.equal(registered.user.role,"STUDENT");
+    await mobile.locator("#search").fill("咖啡与曲奇");
+    assert.equal(await mobile.locator(".box-card").count(),1);
+    await shot(mobile,"mobile-filter");
+    const blocked=await session(true);
+    await selectRole(blocked,"li",".warning");
+    await shot(blocked,"cooldown");
+    assert.equal((await state(blocked)).eligibility.canBook,false);
+
+    assert.equal(await blocked.locator(".box-card button").filter({hasText:"立即预订"}).count(),0);
+    await blocked.locator(".box-card button").filter({hasText:"查看详情"}).first().click();
+    await waitVisible(blocked,"#modal .warning");
+    await tap(blocked,"close");
+    assert.deepEqual(stock.policy,{limit:3,windowDays:30,cooldownDays:7});
+    assert.match(await blocked.locator(".warning").innerText(),/30 天累计 3 次/);
+    // Validate eventual message delivery in the student's independent session.
+    let delivered;
+    const until=Date.now()+30000;
+    do {
+      const recent=await state(zhou);
+      delivered=recent.notifications.find(n=>n.message.includes("已到店领取")||n.message.includes("取餐码已核销"));
+      if(!delivered)await new Promise(resolve=>setTimeout(resolve,500));
+    } while(!delivered&&Date.now()<until);
+    assert.ok(delivered,"Pickup notification was not delivered within 30 seconds");
+    await zhou.reload();
+    await waitVisible(zhou,".bell");
+    await zhou.locator(".bell").click();
+    await waitVisible(zhou,".message");
+    assert.ok((await zhou.locator("#main").innerText()).includes(delivered.message));
+    await shot(zhou,"messages");
+    await clickWrite(zhou,"notifications/read",()=>tap(zhou,"read"));
+    await zhou.waitForFunction(()=>!document.body.classList.contains("busy"));
+    assert.ok((await state(zhou)).notifications.find(n=>n.id===delivered.id).read);
+    // The blank form gets fresh, valid pickup times from the same server clock.
+    await go(bakery,"publish","#publish");
+    const title="测试烘焙组合";
+    for(const [key,value] of Object.entries({
+      title,description:"今日烘焙，面包两件。",allergens:"含小麦和蛋",capacity:"3",original:"12.00",price:"5.80"
+    })) await bakery.locator(`#publish [name="${key}"]`).fill(value);
+    await shot(bakery,"publish");
+    await clickWrite(bakery,"batches",()=>bakery.locator("#publish button.solid").click());
+    await waitVisible(bakery,".shop-card");
+    const added=(await state(bakery)).batches.find(b=>b.title===title);
+    assert.ok(added&&added.available===3&&added.priceCents===580&&added.originalPriceCents===1200);
+    await mobile.reload();
+    await waitVisible(mobile,`.box-card [data-id="${added.id}"]`);
+    await mobile.locator("#search").fill(title);
+    assert.equal(await mobile.locator(".box-card").count(),1);
+    await shot(mobile,"published");
+    // Only this deliberate duplicate barcode submission may return 409.
+    assert.deepEqual(problems,["409 "+base.origin+"/api/pickups/redeem"]);
+
+    console.log("PASS FoodRescue browser checks: reservation, waitlist, cancellation, confirmation, redemption, audit, registration, mobile layout, cooldown, duplicate rejection, JMS notice and batch publishing.");
+  } finally {
+    await browser.close();
+  }
+}
+run().catch(error=>{console.error(error);process.exitCode=1});

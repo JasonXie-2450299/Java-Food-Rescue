@@ -1,0 +1,235 @@
+import {icon,esc,types,roleLabel,accounts,pic,money,ms,local,md,hm,stamp,today,slot,hint,empty,label,btn,link,title,metrics,rate,s,now,batch,active,own,role,home,states,price,block,policy,gallery} from "./helpers.js";
+
+import {toolbar,views,choices} from "./views.js";
+import * as M from "./modals.js";
+
+const $=id=>document.getElementById(id);
+const dialog=$("dialog"),main=$("main");
+let requestedBatch=null,toastTimer,serial=0,writing=false,desired="",revision="",stale=false;
+const modal=html=>{
+ $("modal").innerHTML=html;
+ if(!dialog.open)dialog.showModal();
+ dialog.scrollTop=0;
+};
+function close(){
+ if(dialog.open)dialog.close();
+ $("modal").replaceChildren();
+}
+function toast(text,bad=false){
+ const target=$("notice");
+ target.className=bad?"bad showing":"showing";
+ target.innerHTML=icon(bad?"info":"tick",18)+`<span>${esc(text)}</span>`;
+ clearTimeout(toastTimer);toastTimer=setTimeout(()=>target.className="",4200);
+}
+function problem(message){
+ const target=dialog.open?$("modal").querySelector(".dialog-body"):document.querySelector("form");
+ if(!target)return toast(message,true);
+ target.querySelector(".error")?.remove();
+ const el=document.createElement("p");el.className="error";el.setAttribute("role","alert");el.textContent=message;target.appendChild(el);
+ el.scrollIntoView({block:"nearest"});
+}
+function tick(){
+ if(!s.data)return;
+ document.querySelectorAll("[data-clock]").forEach(el=>el.textContent=hm(now()));
+ document.querySelectorAll("[data-until]").forEach(el=>{
+  const r=Math.max(0,Math.ceil((Number(el.dataset.until)-now())/1000));
+  el.textContent=Math.floor(r/60)+":"+String(r%60).padStart(2,"0");
+ });
+}
+function list(){
+ const data=choices();
+ $("total").textContent=data.n;$("results").innerHTML=data.content;
+}
+function redraw(){
+ const {nav,tools}=toolbar();
+ $("nav").innerHTML=nav;$("tools").innerHTML=tools;$("brand").href="#"+home();
+}
+function show(){
+ redraw();main.innerHTML=views[s.page]();
+ tick();
+ document.title=($("nav").querySelector("[aria-current]")?.textContent||"消息通知")+" · FoodRescue";
+}
+function route(key,scroll=true){
+ close();
+ if(!s.data)return;
+ const pages={STUDENT:["market","mine","messages"],MERCHANT:["shop","publish","redeem"],ADMIN:["admin","audit"]};
+ const loginNeeded=!role()&&["mine","messages"].includes(key);
+ s.page=(pages[role()]||["market"]).includes(key)?key:home();
+ history.replaceState(null,"","#"+s.page);
+ show();if(scroll)window.scrollTo(0,0);
+ if(loginNeeded){desired=key;modal(M.login())}
+}
+async function api(path,body){
+ const opts={cache:"no-store",credentials:"same-origin",headers:{Accept:"application/json"}};
+ if(body!==undefined){
+  opts.method="POST";
+  opts.headers["Content-Type"]="application/json";
+  opts.headers["X-CSRF-Token"]=s.data.csrfToken;
+  opts.body=JSON.stringify(body);
+ }
+ let res;
+ try{res=await fetch("/api/"+path,opts)}catch{throw new Error("服务暂不可用，请检查网络后重试。")}
+ const payload=await res.json().catch(()=>null);
+ if(!res.ok)throw new Error(payload?.message||"请求未成功，请刷新页面重试。");
+ if(body===undefined&&!payload?.now)throw new Error("暂时无法获取数据，请稍后重试。");
+ return payload;
+}
+function version(data){
+ const {now:clock,csrfToken,...rest}=data;
+ return JSON.stringify(rest)+data.batches.map(b=>ms(b.closeAt)>ms(clock)?"1":"0").join("");
+}
+async function refresh(force=false){
+ const id=++serial;
+ const data=await api("state");
+ if(id!==serial)return;
+ const v=version(data),first=!s.data,session=!first&&data.user?.id!==s.data.user?.id;
+ const changed=revision!==v;
+ s.data=data;s.sync=Date.now();revision=v;stale=false;
+ if(force)return;
+ if(first||session)return route(first?location.hash.slice(1):home());
+ if(changed){
+   redraw();
+   if(s.page==="market") {
+     const focused=document.activeElement,selection=focused===$("search")?[focused.selectionStart,focused.selectionEnd]:null;
+     main.innerHTML=views.market();
+     if(selection){$("search").focus({preventScroll:true});$("search").setSelectionRange(...selection)}
+   }else if(!["publish","redeem"].includes(s.page))show();
+ }
+ tick();
+}
+async function init(){
+ try{await refresh()}catch(e){
+   main.innerHTML=empty("暂时无法连接服务",e.message,btn("重新连接","reload","solid"));
+ }
+}
+async function post(path,body={},after){
+ if(writing)return;
+ writing=true;++serial;
+ document.body.classList.add("busy");
+ const old=s.data.user?.id;
+ try{
+  const result=await api(path,body);
+  try{await refresh(true)}catch{
+    close();toast("操作已提交，数据同步中，请稍后刷新查看。",true);stale=true;return;
+  }
+  close();
+  if(old!==s.data.user?.id){
+   Object.assign(s,{history:false,shopAll:false,eventFilter:"",q:"",category:"all",fast:false,order:"default"});
+  }
+  if(after)after(result);
+  else show();
+ }catch(e){
+  try{await refresh()}catch{stale=true}
+  problem(e.message);
+ }finally{writing=false;document.body.classList.remove("busy")}
+}
+function loginDone(){
+ const target=role()==="STUDENT"&&desired?desired:home(); const pending=role()==="STUDENT"&&requestedBatch?batch(requestedBatch):null; requestedBatch=null;desired="";
+ route(target); if(pending){modal(M.details(pending));return}
+ toast("已登录 · "+s.data.user.name);
+}
+const handlers={
+ cat(id){s.category=id;document.querySelectorAll("[data-action=cat]").forEach(e=>e.setAttribute("aria-pressed",String(e.dataset.id===id)));list()},
+ clear(){Object.assign(s,{category:"all",q:"",fast:false,order:"default"});show()},
+ detail(id){const b=batch(id);if(b)modal(M.details(b))},
+ choose(id){handlers.detail(id)},
+ mine(){s.history=false;route("mine")},
+ past(id){s.history=true;route("mine");const item=$("record-"+id);item?.focus({preventScroll:true});item?.scrollIntoView({block:"center"})},
+ current(){s.history=false;show()},
+ history(){s.history=true;show()},
+ shopOpen(){s.shopAll=false;show()},
+ shopAll(){s.shopAll=true;show()},
+ rules(){modal(M.info())},
+ login(){modal(M.login())},
+ register(){modal(M.login(true))},
+ switch(){modal(M.quick())},
+ profile(){modal(M.profile())},
+ quick(username){if(s.data.demo&&accounts.some(a=>a[0]===username))return post("login",{username,password:"Rescue123"},loginDone)},
+ logout(){return post("logout",{},()=>{desired="";route("market");toast("已退出登录")})},
+ close(){desired="";requestedBatch=null;close()},
+ reload(){if(!s.data)return init();return refresh(true).then(()=>{show();toast("已刷新")})},
+ reserve(id){return request(id,"reserve")},
+ waitlist(id){return request(id,"waitlist")},
+ confirm(id){return post(`bookings/${id}/confirm`,{},()=>{show();toast("已确认递补，请查看取餐码")})},
+ cancel(id){
+   const o=s.data.bookings.find(o=>String(o.id)===id);
+   if(!o)return;
+   const name=o.status==="WAITING"?"退出候补":o.status==="OFFERED"?"放弃资格":"取消预订";
+   modal(M.shell(name+"？",`<p>${esc(batch(o.batchId)?.title)}</p><p>操作后将释放名额或移除排位，无法撤销。</p><div class="row end gap-top">${btn("保留","close","ghost")}${btn("确认"+name,"cancelYes","solid danger",id)}</div>`));
+ },
+ cancelYes(id){return post(`bookings/${id}/cancel`,{},()=>{show();toast("已取消，当前记录移入历史订单")})},
+ read(){return post("notifications/read",{},()=>{show();toast("消息已全部标记为已读")})},
+ clock(){modal(M.clock())},
+ advance(value){return post("demo/advance",{minutes:Number(value)},()=>{if(["publish","redeem"].includes(s.page)){redraw();tick()}else show();modal(M.clock())})},
+ reset(){modal(M.shell("确定重置演示环境？",`<p>此操作会清空所有用户的预订并重置示例数据和时间，保留注册账号。现有预订无法恢复。</p><div class="row end gap-top">${btn("取消","close","ghost")}${btn("确认清除全部预订","resetYes","solid danger")}</div>`))},
+ resetYes(){return post("demo/reset",{},()=>{route(home());toast("示例环境已重置")})}
+};
+function request(id,path){
+ if(!role()){desired="market";requestedBatch=id;return modal(M.login())}
+ return post(`batches/${id}/${path}`,{},()=>{show();modal(M.receipt(batch(id)))});
+}
+document.addEventListener("click",async e=>{
+ if(e.target===dialog){const rect=dialog.getBoundingClientRect();if(e.clientX<rect.left||e.clientX>rect.right||e.clientY<rect.top||e.clientY>rect.bottom)handlers.close();return}
+ const el=e.target.closest("[data-action],a[href^='#']");
+ if(!el||writing)return;
+ if(el.matches("a")){
+  if(e.ctrlKey||e.metaKey||e.shiftKey)return;
+  e.preventDefault();const k=el.hash.slice(1);
+  if(location.hash===el.hash)route(k);else location.hash=k;
+  return;
+ }
+ try{await handlers[el.dataset.action]?.(el.dataset.id)}catch(err){problem(err.message)}
+});
+dialog.addEventListener("cancel",()=>{desired="";requestedBatch=null});
+function clearResult(){
+ $("redeem-result")?.replaceChildren();
+ $("redeem")?.querySelector(".error")?.remove();
+ clearTimeout(toastTimer);
+ $("notice").className="";
+ $("notice").replaceChildren();
+}
+document.addEventListener("input",e=>{if(e.target.name==="pickupCode")clearResult();if(e.target.id==="search"){s.q=e.target.value;list()}});
+document.addEventListener("change",e=>{
+ if(e.target.id==="sort"){s.order=e.target.value;list()}
+ if(e.target.id==="available"){s.fast=e.target.checked;list()}
+ if(e.target.id==="eventFilter"){s.eventFilter=e.target.value;show()}
+});
+document.addEventListener("submit",async e=>{
+ e.preventDefault();if(writing)return;
+ const f=e.target,data=Object.fromEntries(new FormData(f));
+ for(const k in data)if(k!=="password")data[k]=data[k].trim();
+ if(Object.values(data).some(x=>!x))return problem("请填写完整信息，不可只输入空格。");
+ try{
+ if(["login","register"].includes(f.id))return await post(f.id,data,loginDone);
+ if(f.id==="advance")return await handlers.advance(data.minutes);
+ if(f.id==="redeem"){
+   clearResult();
+   f.reset();
+   return await post("pickups/redeem",data,result=>{
+     show();
+     $("redeem-result").innerHTML=hint("<strong>领取成功 · "+esc(result.title)+"</strong>到店收款 ¥"+money(result.priceCents)+"，请将餐品交给学生。");
+     document.querySelector("[name=pickupCode]").focus();
+   });
+ }
+ if(f.id==="publish"){
+  const {title,category,description,allergens}=data;
+  const body={title,category,description,allergens,capacity:Number(data.capacity),priceCents:Math.round(Number(data.price)*100),originalPriceCents:Math.round(Number(data.original)*100)};
+  for(const field of ["closeAt","pickupStart","pickupEnd"])body[field]=new Date(data[field]+":00+08:00").toISOString();
+  if(body.priceCents>body.originalPriceCents)return problem("余餐价不能超过原价。");
+  if(!(now()<ms(body.closeAt)&&ms(body.closeAt)<=ms(body.pickupStart)&&ms(body.pickupStart)<ms(body.pickupEnd)))return problem("请确认截止时间晚于当前时间，且不晚于开始取餐时间。取餐结束须晚于开始。");
+  return await post("batches",body,()=>{s.shopAll=false;route("shop");toast("发布成功，学生已可以预订")});
+ }
+ }catch(err){problem(err.message)}
+});
+window.addEventListener("hashchange",()=>route(location.hash.slice(1)));
+async function poll(){
+ if(writing||document.hidden)return;
+ try{await refresh()}catch{
+   if(!stale&&!dialog.open)toast("同步暂时中断，正在重试。",true);
+   stale=true;
+ }
+}
+document.addEventListener("visibilitychange",poll);
+setInterval(tick,1000);
+setInterval(poll,12000);
+init();

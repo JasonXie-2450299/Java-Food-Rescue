@@ -1,0 +1,9 @@
+/work/
+/data/
+/target/
+/.vs/
+/.idea/
+*.iml
+/.env
+*.class
+~$*.docx

@@ -1,0 +1,29 @@
+services:
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+      MYSQL_DATABASE: foodrescue
+      MYSQL_USER: foodrescue
+      MYSQL_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in the environment or in .env}
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u \"$$MYSQL_USER\" --password=\"$$MYSQL_PASSWORD\" --silent"]
+      interval: 5s
+      timeout: 4s
+      retries: 30
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_URL: "jdbc:mysql://db:3306/foodrescue?connectionTimeZone=UTC&characterEncoding=UTF-8"
+      DB_USER: foodrescue
+      DB_PASSWORD: ${DB_PASSWORD:?Database password required}
+      FOODRESCUE_DEMO: "true"
+    ports:
+      - "127.0.0.1:8080:8080"
+volumes:
+  mysql-data:

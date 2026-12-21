@@ -1,0 +1,627 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="300" viewBox="0 0 600 300">
+  <defs>
+    <radialGradient id="glaze" cx=".32" cy=".21" r=".88">
+      <stop offset="0.00" stop-color="#fffef1" />
+      <stop offset="0.50" stop-color="#fff9e7" />
+      <stop offset="1.00" stop-color="#eadaad" />
+    </radialGradient>
+    <linearGradient id="edge" x1=".25" y1="0" x2=".5" y2="1">
+      <stop offset="0.00" stop-color="#efddb2" />
+      <stop offset="0.50" stop-color="#dfc899" />
+      <stop offset="1.00" stop-color="#bd9567" />
+    </linearGradient>
+    <radialGradient id="crust" cx=".32" cy=".21" r=".88">
+      <stop offset="0.00" stop-color="#ffdd80" />
+      <stop offset="0.33" stop-color="#f09a30" />
+      <stop offset="0.67" stop-color="#c15214" />
+      <stop offset="1.00" stop-color="#a53810" />
+    </radialGradient>
+    <radialGradient id="loaf" cx=".32" cy=".21" r=".88">
+      <stop offset="0.00" stop-color="#ffe69b" />
+      <stop offset="0.33" stop-color="#f3b84e" />
+      <stop offset="0.67" stop-color="#e48828" />
+      <stop offset="1.00" stop-color="#c55318" />
+    </radialGradient>
+    <g id="herb">
+      <path fill="#63a044" d="M0 0C-16 -25 -9 -49 12 -59Q29 -24 0 0" />
+      <path fill="#35763a" d="M0 0Q8 -39 12 -59Q23 -24 0 0" />
+      <path d="M-3 6Q7 -24 11 -49M4 -21L-4 -33M7 -35L0 -43" fill="none" stroke="#35763a" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+    </g>
+    <g id="basil">
+      <path fill="#3e9257" d="M0 0C-16 -25 -9 -49 12 -59Q29 -24 0 0" />
+      <path fill="#166141" d="M0 0Q8 -39 12 -59Q23 -24 0 0" />
+      <path d="M-3 6Q7 -24 11 -49M4 -21L-4 -33M7 -35L0 -43" fill="none" stroke="#166141" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+    </g>
+    <g id="pair">
+      <g transform="translate(0 0) rotate(-62) scale(0.8 0.8)">
+        <use href="#basil" />
+      </g>
+      <g transform="translate(0 1) rotate(20) scale(0.78 0.78)">
+        <use href="#herb" />
+      </g>
+      <g transform="translate(0 0) rotate(-20) scale(1.1 1.1)">
+        <use href="#herb" />
+      </g>
+    </g>
+    <g id="seed">
+      <ellipse cx="0" cy="0" rx="4" ry="1.7" fill="#fff2bf" />
+      <ellipse cx="1" cy="0.6" rx="2.6" ry="0.85" fill="#edbf75" />
+    </g>
+    <g id="crumb">
+      <path fill="#c56122" d="M-3 1L0 -3L3 -1L3 2L0 3Z" />
+      <path fill="#ec942e" d="M-3 1L0 -3L3 -1L0 1Z" />
+    </g>
+    <g id="fleck">
+      <ellipse cx="0" cy="0" rx="1.6" ry="0.8" fill="#a04415" />
+    </g>
+    <g id="shine">
+      <path fill="#fff9d6" d="M-10 0Q0 -1 0 -14Q1 -1 10 0Q0 1 0 14Q0 0 -10 0" />
+    </g>
+    <g id="baguette">
+      <ellipse cx="0" cy="5" rx="129" ry="33" fill="#9a3613" />
+      <ellipse cx="0" cy="0" rx="130" ry="34" fill="url(#loaf)" />
+      <g opacity="0.5">
+        <path d="M-119 -8Q-101 -25 -52 -28" fill="none" stroke="#ffedac" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+      </g>
+      <g transform="translate(-83 4) rotate(-12) scale(0.75 0.75)">
+        <path fill="#af4214" d="M-18 -25C-5 -27 17 -4 15 18C7 7 -13 2 -18 -25" />
+        <path fill="#ffdf8d" d="M-18 -26C1 -26 24 6 17 18Q8 9 -18 -26" />
+        <path d="M-12 -24Q6 -12 12 1" fill="none" stroke="#fff1b6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+      </g>
+      <g transform="translate(-45 1) rotate(-12) scale(1.02 1.02)">
+        <path fill="#af4214" d="M-18 -25C-5 -27 17 -4 15 18C7 7 -13 2 -18 -25" />
+        <path fill="#ffdf8d" d="M-18 -26C1 -26 24 6 17 18Q8 9 -18 -26" />
+        <path d="M-12 -24Q6 -12 12 1" fill="none" stroke="#fff1b6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+      </g>
+      <g transform="translate(1 0) rotate(-12) scale(1.1 1.1)">
+        <path fill="#af4214" d="M-18 -25C-5 -27 17 -4 15 18C7 7 -13 2 -18 -25" />
+        <path fill="#ffdf8d" d="M-18 -26C1 -26 24 6 17 18Q8 9 -18 -26" />
+        <path d="M-12 -24Q6 -12 12 1" fill="none" stroke="#fff1b6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+      </g>
+      <g transform="translate(48 0) rotate(-12)">
+        <path fill="#af4214" d="M-18 -25C-5 -27 17 -4 15 18C7 7 -13 2 -18 -25" />
+        <path fill="#ffdf8d" d="M-18 -26C1 -26 24 6 17 18Q8 9 -18 -26" />
+        <path d="M-12 -24Q6 -12 12 1" fill="none" stroke="#fff1b6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+      </g>
+      <g transform="translate(87 4) rotate(-12) scale(0.73 0.73)">
+        <path fill="#af4214" d="M-18 -25C-5 -27 17 -4 15 18C7 7 -13 2 -18 -25" />
+        <path fill="#ffdf8d" d="M-18 -26C1 -26 24 6 17 18Q8 9 -18 -26" />
+        <path d="M-12 -24Q6 -12 12 1" fill="none" stroke="#fff1b6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+      </g>
+      <g opacity="0.53">
+        <g transform="translate(-22 9) rotate(75) scale(0.98 0.98)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(73 -8) rotate(39) scale(0.73 0.73)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(17 19) rotate(66) scale(0.87 0.87)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(-69 -18) rotate(27) scale(0.6 0.6)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(10 -23) rotate(58) scale(0.67 0.67)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(-56 -17) rotate(94) scale(0.67 0.67)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(-20 12) rotate(97)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(-66 9) rotate(143) scale(0.83 0.83)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(-20 20) rotate(163) scale(1.09 1.09)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(62 -5) rotate(114) scale(1.11 1.11)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(29 5) rotate(2) scale(0.72 0.72)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(96 0) rotate(80) scale(0.74 0.74)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(-76 -4) rotate(56) scale(1.11 1.11)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(-72 -13) rotate(92) scale(1.02 1.02)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(-25 2) rotate(141) scale(1.11 1.11)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(-41 -5) rotate(19) scale(0.84 0.84)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(-11 6) rotate(7) scale(0.99 0.99)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(-59 -5) rotate(177) scale(0.89 0.89)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(64 -12) rotate(39) scale(0.64 0.64)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(106 -6) rotate(173) scale(0.61 0.61)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(49 -15) rotate(91) scale(1.11 1.11)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(2 5) rotate(115) scale(1.1 1.1)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(-85 -3) rotate(126) scale(1.12 1.12)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(-64 10) rotate(159) scale(0.87 0.87)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(-27 -7) rotate(87) scale(0.62 0.62)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(63 17) rotate(40) scale(1.08 1.08)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(-66 -4) rotate(121) scale(0.78 0.78)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(41 9) rotate(153) scale(0.91 0.91)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(-6 10) rotate(136) scale(0.8 0.8)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(39 -1) rotate(56) scale(0.81 0.81)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(-88 -14) rotate(134) scale(0.92 0.92)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(31 -19) rotate(64) scale(0.79 0.79)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(68 16) rotate(24) scale(0.89 0.89)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(-79 -7) rotate(76) scale(0.7 0.7)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(-20 -14) rotate(6) scale(1.1 1.1)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(38 9) rotate(3) scale(0.92 0.92)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(10 6) rotate(40) scale(0.83 0.83)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(-29 23) rotate(173) scale(0.83 0.83)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(31 -21) rotate(146) scale(1.1 1.1)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(-7 9) rotate(173) scale(1.13 1.13)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(108 -5) rotate(178) scale(1.02 1.02)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(54 -16) rotate(1) scale(1.05 1.05)">
+          <use href="#fleck" />
+        </g>
+      </g>
+    </g>
+    <g id="croissant">
+      <path fill="url(#crust)" d="M-63 -8Q-100 -4 -112 44C-114 56 -107 65 -97 57Q-82 38 -54 33Z" />
+      <path d="M-107 37Q-98 32 -88 41M-109 43L-102 46" fill="none" stroke="#ffbe48" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+      <path fill="url(#crust)" d="M-33 -43Q-64 -54 -90 -14C-108 13 -82 49 -72 39Q-53 25 -23 19Z" />
+      <path d="M-78 -23Q-94 0 -72 32M-68 -31Q-82 -14 -73 10" fill="none" stroke="#ffd76e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+      <path d="M-61 -22Q-66 7 -52 25" fill="none" stroke="#bf4d0e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+      <g transform="translate(0 0) scale(-1 1)">
+        <path fill="url(#crust)" d="M-63 -8Q-100 -4 -112 44C-114 56 -107 65 -97 57Q-82 38 -54 33Z" />
+        <path d="M-107 37Q-98 32 -88 41M-109 43L-102 46" fill="none" stroke="#ffbe48" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+        <path fill="url(#crust)" d="M-33 -43Q-64 -54 -90 -14C-108 13 -82 49 -72 39Q-53 25 -23 19Z" />
+        <path d="M-78 -23Q-94 0 -72 32M-68 -31Q-82 -14 -73 10" fill="none" stroke="#ffd76e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M-61 -22Q-66 7 -52 25" fill="none" stroke="#bf4d0e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+      </g>
+      <path fill="url(#crust)" d="M-54 -44C-34 -73 30 -71 53 -46C65 -30 42 22 33 31Q27 37 5 35L-20 36C-45 32 -55 -10 -54 -44" />
+      <path fill="#f5a22c" d="M-51 -44Q-41 4 -21 34Q-41 31 -51 -44M46 -46Q41 9 24 33Q44 29 46 -46" />
+      <path d="M-42 -40Q-37 -12 -19 21M-36 -46Q-33 -24 -21 -7M-16 -53L-13 -41M38 -43Q35 -12 21 18M28 -49Q26 -22 20 -13M17 -47L16 -39" fill="none" stroke="#ffd570" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+      <path d="M-41 -43Q-11 -65 22 -50M-71 -27L-80 -15M64 -28L73 -20" fill="none" stroke="#ffefa8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+      <g opacity="0.48">
+        <g transform="translate(-30 -21) rotate(19) scale(0.81 0.81)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(11 -9) rotate(137) scale(0.97 0.97)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(-3 -26) rotate(6) scale(0.82 0.82)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(25 -20) rotate(65) scale(0.75 0.75)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(-15 -27) rotate(47) scale(0.83 0.83)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(-36 -11) rotate(110) scale(0.62 0.62)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(12 -10) rotate(81) scale(1.05 1.05)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(13 9) rotate(112) scale(0.65 0.65)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(29 -21) rotate(110) scale(0.99 0.99)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(-17 9) rotate(32) scale(0.99 0.99)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(7 6) rotate(178) scale(0.65 0.65)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(10 -20) rotate(13) scale(0.97 0.97)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(4 19) rotate(86) scale(0.61 0.61)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(22 -26) rotate(108) scale(0.75 0.75)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(6 8) rotate(72) scale(0.88 0.88)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(-14 16) rotate(105) scale(1.07 1.07)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(2 -29) rotate(172) scale(0.98 0.98)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(38 -6) rotate(5) scale(0.69 0.69)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(21 6) rotate(10) scale(0.84 0.84)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(33 4) rotate(146) scale(1.08 1.08)">
+          <use href="#fleck" />
+        </g>
+      </g>
+    </g>
+    <pattern id="check" patternUnits="userSpaceOnUse" width="26" height="26">
+      <rect width="26" height="26" fill="#fff9e3" />
+      <path fill="#ed8952" opacity=".42" d="M0 0H26V10H0Z" />
+      <path fill="#ed8952" opacity=".42" d="M0 0H10V26H0Z" />
+    </pattern>
+    <filter id="paper" x="0" y="0" width="1" height="1">
+      <feTurbulence type="fractalNoise" baseFrequency=".63" numOctaves="3" stitchTiles="stitch" />
+      <feColorMatrix type="saturate" values="0" />
+    </filter>
+    <clipPath id="border">
+      <path d="M0 0H600V300H0Z" />
+    </clipPath>
+  </defs>
+  <rect x="0" y="0" width="600" height="300" rx="0" fill="#FFE1BB" />
+  <g transform="translate(9 10) scale(0.96 0.96)">
+    <g transform="translate(310 165) rotate(12)">
+      <g opacity="0.1">
+        <rect x="-171" y="-81" width="346" height="179" rx="3" fill="#563d25" />
+      </g>
+      <rect x="-173" y="-86" width="342" height="178" rx="3" fill="#ed8952" />
+      <rect x="-174" y="-90" width="342" height="178" rx="3" fill="url(#check)" />
+      <path d="M-165 78H162V-82M-164 76V-81H160" fill="none" stroke="#fff8de" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="3 5" />
+    </g>
+    <g transform="translate(317 161) rotate(-6) scale(1.08 1)">
+      <g opacity="0.14">
+        <ellipse cx="12" cy="15" rx="180" ry="96" fill="#80431c" />
+      </g>
+      <g opacity="0.12">
+        <ellipse cx="8" cy="12" rx="167.4" ry="89.28" fill="#793b16" />
+      </g>
+      <ellipse cx="0" cy="9" rx="177" ry="94" fill="url(#edge)" />
+      <ellipse cx="0" cy="0" rx="178" ry="94" fill="#fffcf3" />
+      <ellipse cx="0" cy="0" rx="173" ry="89" fill="#b47b39" />
+      <ellipse cx="0" cy="0" rx="170" ry="87" fill="#fff9e8" />
+      <ellipse cx="0" cy="1" rx="145" ry="73" fill="#e9d7b7" />
+      <ellipse cx="0" cy="4" rx="145" ry="72" fill="url(#glaze)" />
+    </g>
+    <g transform="translate(299 104) rotate(-17) scale(1.1 1.1)">
+      <g opacity="0.14">
+        <ellipse cx="8" cy="14" rx="139" ry="38" fill="#80431c" />
+      </g>
+      <g opacity="0.12">
+        <ellipse cx="4" cy="11" rx="129.27" ry="35.34" fill="#793b16" />
+      </g>
+      <g transform="translate(0 0)">
+        <use href="#baguette" />
+      </g>
+    </g>
+    <g transform="translate(449 183) rotate(89) scale(0.96 0.96)">
+      <use href="#pair" />
+    </g>
+    <g transform="translate(391 152) rotate(16)">
+      <g opacity="0.14">
+        <ellipse cx="8" cy="21" rx="87" ry="56" fill="#80431c" />
+      </g>
+      <g opacity="0.12">
+        <ellipse cx="4" cy="18" rx="80.91000000000001" ry="52.080000000000005" fill="#793b16" />
+      </g>
+      <ellipse cx="0" cy="7" rx="86" ry="62" fill="#a74316" />
+      <ellipse cx="0" cy="0" rx="86" ry="63" fill="url(#loaf)" />
+      <g transform="translate(-8 -33) rotate(5) scale(0.76 0.76)">
+        <path fill="#ad4617" d="M-55 2Q-2 -25 56 -2Q15 16 -55 2" />
+        <path fill="#ffdf8a" d="M-55 2Q6 -10 56 -2Q9 22 -55 2" />
+        <path d="M-39 4Q-12 9 7 5" fill="none" stroke="#fff2b5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+      </g>
+      <g transform="translate(-4 -4) rotate(5) scale(1.14 1.14)">
+        <path fill="#ad4617" d="M-55 2Q-2 -25 56 -2Q15 16 -55 2" />
+        <path fill="#ffdf8a" d="M-55 2Q6 -10 56 -2Q9 22 -55 2" />
+        <path d="M-39 4Q-12 9 7 5" fill="none" stroke="#fff2b5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+      </g>
+      <g transform="translate(-1 26) rotate(5) scale(0.8 0.8)">
+        <path fill="#ad4617" d="M-55 2Q-2 -25 56 -2Q15 16 -55 2" />
+        <path fill="#ffdf8a" d="M-55 2Q6 -10 56 -2Q9 22 -55 2" />
+        <path d="M-39 4Q-12 9 7 5" fill="none" stroke="#fff2b5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+      </g>
+      <g opacity="0.56">
+        <g transform="translate(-60 16) rotate(118) scale(1.05 1.05)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(-51 11) rotate(124) scale(0.93 0.93)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(24 -40) rotate(90) scale(0.79 0.79)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(14 -43) rotate(37) scale(0.87 0.87)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(-14 9) rotate(5) scale(0.63 0.63)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(6 44) rotate(129) scale(0.67 0.67)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(10 30) rotate(52) scale(0.99 0.99)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(28 46) rotate(20) scale(0.62 0.62)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(-14 39) rotate(95) scale(0.78 0.78)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(68 21) rotate(150) scale(0.68 0.68)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(49 4) rotate(98) scale(0.69 0.69)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(-22 12) rotate(103) scale(0.86 0.86)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(-8 48) rotate(33) scale(0.69 0.69)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(-31 39) rotate(74) scale(0.92 0.92)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(-40 -12) rotate(109) scale(0.83 0.83)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(13 44) rotate(117) scale(1.01 1.01)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(14 12) rotate(155) scale(0.97 0.97)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(-16 11) rotate(142) scale(0.91 0.91)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(-60 9) rotate(85) scale(0.68 0.68)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(-10 -23) rotate(27) scale(0.73 0.73)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(-21 -22) rotate(100) scale(1.11 1.11)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(-55 -22) rotate(163) scale(0.86 0.86)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(-58 13) rotate(32) scale(1.07 1.07)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(-16 -24) rotate(50) scale(0.98 0.98)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(-1 17) rotate(126) scale(0.92 0.92)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(-27 34) rotate(88) scale(0.9 0.9)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(43 -26) rotate(52) scale(1.13 1.13)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(-50 -32) rotate(79) scale(1.08 1.08)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(10 11) rotate(107) scale(0.84 0.84)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(21 -37) rotate(11) scale(0.68 0.68)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(-5 44) rotate(155) scale(1.07 1.07)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(36 -27) rotate(54) scale(0.61 0.61)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(-62 20) rotate(80) scale(0.98 0.98)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(32 19) rotate(6) scale(0.76 0.76)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(-65 6) rotate(75) scale(0.82 0.82)">
+          <use href="#fleck" />
+        </g>
+        <g transform="translate(-54 -1) rotate(129) scale(0.91 0.91)">
+          <use href="#fleck" />
+        </g>
+      </g>
+      <g transform="translate(-31 41) rotate(28) scale(0.73 0.73)">
+        <use href="#seed" />
+      </g>
+      <g transform="translate(-21 43) rotate(11)">
+        <use href="#seed" />
+      </g>
+      <g transform="translate(-2 39) rotate(47) scale(0.63 0.63)">
+        <use href="#seed" />
+      </g>
+      <g transform="translate(-21 42) rotate(162) scale(0.66 0.66)">
+        <use href="#seed" />
+      </g>
+      <g transform="translate(-36 46) rotate(41) scale(0.67 0.67)">
+        <use href="#seed" />
+      </g>
+      <g transform="translate(19 45) rotate(103) scale(0.89 0.89)">
+        <use href="#seed" />
+      </g>
+      <g transform="translate(-12 49) rotate(42) scale(0.99 0.99)">
+        <use href="#seed" />
+      </g>
+      <g transform="translate(-22 48) rotate(24) scale(0.93 0.93)">
+        <use href="#seed" />
+      </g>
+      <g transform="translate(20 41) rotate(167) scale(0.7 0.7)">
+        <use href="#seed" />
+      </g>
+      <g transform="translate(22 45) rotate(133) scale(1.01 1.01)">
+        <use href="#seed" />
+      </g>
+      <g transform="translate(-2 44) rotate(9) scale(1.13 1.13)">
+        <use href="#seed" />
+      </g>
+      <g transform="translate(69 -13) rotate(81) scale(0.65 0.65)">
+        <use href="#seed" />
+      </g>
+      <g transform="translate(67 -30) rotate(12) scale(0.73 0.73)">
+        <use href="#seed" />
+      </g>
+      <g transform="translate(61 -12) rotate(29) scale(0.6 0.6)">
+        <use href="#seed" />
+      </g>
+      <g transform="translate(76 -13) rotate(69) scale(1.12 1.12)">
+        <use href="#seed" />
+      </g>
+      <g transform="translate(77 2) rotate(32) scale(0.68 0.68)">
+        <use href="#seed" />
+      </g>
+      <g transform="translate(69 4) rotate(147) scale(0.72 0.72)">
+        <use href="#seed" />
+      </g>
+      <g transform="translate(71 0) rotate(14) scale(0.9 0.9)">
+        <use href="#seed" />
+      </g>
+      <g transform="translate(66 -20) rotate(116) scale(0.77 0.77)">
+        <use href="#seed" />
+      </g>
+      <g transform="translate(-70 -2) rotate(121) scale(1.11 1.11)">
+        <use href="#seed" />
+      </g>
+      <g transform="translate(-64 -16) rotate(58) scale(0.61 0.61)">
+        <use href="#seed" />
+      </g>
+      <g transform="translate(-72 1) rotate(24) scale(0.98 0.98)">
+        <use href="#seed" />
+      </g>
+      <g transform="translate(-68 6) rotate(139) scale(0.78 0.78)">
+        <use href="#seed" />
+      </g>
+      <g transform="translate(-72 0) rotate(154) scale(0.71 0.71)">
+        <use href="#seed" />
+      </g>
+      <g transform="translate(-69 9) rotate(31) scale(0.68 0.68)">
+        <use href="#seed" />
+      </g>
+    </g>
+    <g transform="translate(241 175) rotate(-10) scale(1.02 1.02)">
+      <g opacity="0.14">
+        <ellipse cx="8" cy="19" rx="100" ry="46" fill="#80431c" />
+      </g>
+      <g opacity="0.12">
+        <ellipse cx="4" cy="16" rx="93.0" ry="42.78" fill="#793b16" />
+      </g>
+      <g transform="translate(0 0)">
+        <use href="#croissant" />
+      </g>
+    </g>
+    <g transform="translate(320 227) rotate(17) scale(0.93 0.93)">
+      <use href="#crumb" />
+    </g>
+    <g transform="translate(307 225) rotate(149) scale(0.68 0.68)">
+      <use href="#crumb" />
+    </g>
+    <g transform="translate(314 220) rotate(51) scale(0.74 0.74)">
+      <use href="#crumb" />
+    </g>
+    <g transform="translate(325 228) rotate(66) scale(0.97 0.97)">
+      <use href="#crumb" />
+    </g>
+    <g transform="translate(286 234) rotate(65) scale(0.96 0.96)">
+      <use href="#crumb" />
+    </g>
+    <g transform="translate(323 232) rotate(153) scale(0.96 0.96)">
+      <use href="#crumb" />
+    </g>
+    <g transform="translate(289 241) rotate(5) scale(1.03 1.03)">
+      <use href="#crumb" />
+    </g>
+    <g transform="translate(111 197) rotate(94) scale(0.67 0.67)">
+      <use href="#crumb" />
+    </g>
+    <g transform="translate(119 186) rotate(78) scale(0.98 0.98)">
+      <use href="#crumb" />
+    </g>
+    <g transform="translate(96 191) rotate(6) scale(0.9 0.9)">
+      <use href="#crumb" />
+    </g>
+    <g transform="translate(99 198) rotate(42) scale(0.78 0.78)">
+      <use href="#crumb" />
+    </g>
+    <g transform="translate(487 97) rotate(16) scale(0.66 0.66)">
+      <use href="#crumb" />
+    </g>
+    <g transform="translate(512 100) rotate(87) scale(0.95 0.95)">
+      <use href="#crumb" />
+    </g>
+    <g transform="translate(499 101) rotate(159) scale(0.8 0.8)">
+      <use href="#crumb" />
+    </g>
+    <g transform="translate(488 106) rotate(24) scale(0.97 0.97)">
+      <use href="#crumb" />
+    </g>
+    <g transform="translate(146 98) rotate(9) scale(0.8 0.8)">
+      <use href="#shine" />
+    </g>
+    <g transform="translate(479 51) rotate(6) scale(1.12 1.12)">
+      <use href="#shine" />
+    </g>
+  </g>
+  <g clip-path="url(#border)" opacity=".103" style="mix-blend-mode:multiply">
+    <path d="M0 0H600V300H0Z" filter="url(#paper)" />
+  </g>
+</svg>
