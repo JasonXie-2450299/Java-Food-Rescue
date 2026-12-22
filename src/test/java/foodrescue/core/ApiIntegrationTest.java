@@ -91,7 +91,11 @@ class ApiIntegrationTest {
         await().atMost(Duration.ofSeconds(12)).until(()->lin.state().get("notifications").size()==1);
         String event=jdbc.queryForObject("select id from booking_events",Long.class).toString();
         outbox.consume(event);
-        assertEquals(1,lin.state().get("notifications").size());
+        var page=lin.state();
+        assertEquals(1,page.get("notifications").size());
+        assertEquals(page.at("/bookings/0/id"),page.at("/notifications/0/bookingId"));
+        assertEquals("RESERVED",page.at("/notifications/0/type").asText());
+        assertTrue(new Browser().login("zhou").state().get("notifications").isEmpty());
         lin.send("notifications/read",Map.of(),200);
         assertTrue(lin.state().at("/notifications/0/read").asBoolean());
     }
@@ -102,12 +106,84 @@ class ApiIntegrationTest {
         long id=chen.state().at("/batches/0/id").asLong();
         chen.send("batches/"+id+"/reserve",Map.of(),200);
         chen.send("demo/advance",Map.of("minutes",61),200);
-        assertFalse(chen.state().at("/eligibility/canBook").asBoolean());
+        JsonNode page=chen.state();
+        assertFalse(page.at("/eligibility/canBook").asBoolean());
+        var triggers=page.at("/eligibility/roundBookingIds");
+        assertEquals(3,triggers.size());
+        for (int i=0;i<3;i++) assertEquals(page.at("/bookings/"+(2-i)+"/id"),triggers.get(i));
+        assertEquals(0,page.at("/eligibility/countedNoShows").asInt());
         assertEquals("NO_SHOW_COOLDOWN",chen.send("batches/"+id+"/reserve",Map.of(),403).get("code").asText());
         chen.send("demo/advance",Map.of("minutes",10080),200);
         assertTrue(chen.state().at("/eligibility/canBook").asBoolean());
         assertEquals(0,chen.state().at("/eligibility/countedNoShows").asInt());
+        assertTrue(chen.state().at("/eligibility/roundBookingIds").isEmpty());
+        assertEquals(3,chen.state().get("bookings").size());
+    }
+
+    @Test void guestSeesOpenBatchesAndStudentsKeepOnlyTheirOwnHistory() throws Exception {
+        Browser guest=new Browser(),lin=new Browser().login("lin"),chen=new Browser().login("chen");
+        assertEquals(6,guest.state().get("batches").size());
+        assertEquals(6,lin.state().get("batches").size());
+        assertEquals(8,chen.state().get("batches").size());
+        long id=guest.state().at("/batches/0/id").asLong();
+        lin.send("batches/"+id+"/reserve",Map.of(),200);
+        lin.send("demo/advance",Map.of("minutes",31),200);
+        assertEquals(5,guest.state().get("batches").size());
+        assertEquals(7,chen.state().get("batches").size());
+        JsonNode snapshot=lin.state();
+        assertEquals(id,snapshot.at("/batches/0/id").asLong());
+        assertEquals(8,snapshot.at("/bookings/0/pickupCode").asText().length());
+        assertEquals(11,new Browser().login("admin").state().get("batches").size());
+    }
+
+    @Test void rankIsPerBatchAndExcludesPromotedAndWithdrawnStudents() throws Exception {
+        Browser lin=new Browser().login("lin"),zhou=new Browser().login("zhou"),chen=new Browser().login("chen");
+        var batches=lin.state().get("batches");
+        for(int i=0;i<2;i++) {
+            long id=batches.get(i).get("id").asLong();
+            jdbc.update("update food_batches set capacity=1 where id=?",id);
+            lin.send("batches/"+id+"/reserve",Map.of(),200);
+            zhou.send("batches/"+id+"/waitlist",Map.of(),200);
+            chen.send("batches/"+id+"/waitlist",Map.of(),200);
+        }
+        checkRanks(chen.state(),2);
+        lin.send("bookings/"+lin.state().at("/bookings/0/id").asLong()+"/cancel",Map.of(),200);
+        zhou.send("bookings/"+zhou.state().at("/bookings/1/id").asLong()+"/cancel",Map.of(),200);
+        checkRanks(chen.state(),1);
+        assertTrue(zhou.state().at("/bookings/0/position").isNull());
+    }
+
+    private static void checkRanks(JsonNode page,int expected) {
+        int waiting=0;
+        for (JsonNode row:page.get("bookings")) {
+            if ("WAITING".equals(row.get("status").asText())) {
+                waiting++;
+                assertEquals(expected,row.get("position").asInt());
+            } else assertTrue(row.get("position").isNull());
+        }
+        assertEquals(2,waiting);
     }
 
     @Test void policyEdges() { NoShowPolicyTest.main(new String[0]); }
+
+    @Test void readingASnapshotLeavesLaterAndOtherStudentsMessagesUnread() throws Exception {
+        Browser lin=new Browser().login("lin"),zhou=new Browser().login("zhou");
+        long batchId=lin.state().at("/batches/1/id").asLong();
+        lin.send("batches/"+batchId+"/reserve",Map.of(),200);
+        zhou.send("batches/"+batchId+"/reserve",Map.of(),200);
+        outbox.relay();
+        await().atMost(Duration.ofSeconds(12)).until(()->lin.state().get("notifications").size()==1
+            && zhou.state().get("notifications").size()==1);
+        long own=lin.state().at("/notifications/0/id").asLong();
+        long other=zhou.state().at("/notifications/0/id").asLong();
+        lin.send("bookings/"+lin.state().at("/bookings/0/id").asLong()+"/cancel",Map.of(),200);
+        outbox.relay();
+        await().atMost(Duration.ofSeconds(12)).until(()->lin.state().get("notifications").size()==2);
+        lin.send("notifications/read",Map.of("ids",java.util.List.of(own,other)),200);
+        JsonNode notices=lin.state().get("notifications");
+        assertTrue(notices.at("/1/read").asBoolean());
+        assertFalse(notices.at("/0/read").asBoolean());
+        assertFalse(zhou.state().at("/notifications/0/read").asBoolean());
+        lin.send("notifications/read",Map.of("ids",java.util.List.of(-1)),400);
+    }
 }

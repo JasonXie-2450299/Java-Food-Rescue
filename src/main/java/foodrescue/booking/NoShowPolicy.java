@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Deque;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -32,6 +33,9 @@ public final class NoShowPolicy {
 
     /** Count is for the current round only. resumeAt is present only during a cooldown. */
     public record Decision(boolean canBook, int countedNoShows, Optional<Instant> resumeAt) {}
+
+    /** The current round, or the exact orders that triggered a still-active cooldown. */
+    public record Assessment(Decision decision, List<String> roundBookingIds) {}
 
     private final int threshold;
     private final Duration window;
@@ -63,6 +67,10 @@ public final class NoShowPolicy {
      * All durations are elapsed time. No local date or system clock is used.
      */
     public Decision evaluate(Iterable<NoShow> history, Instant now) {
+        return assess(history, now).decision();
+    }
+
+    public Assessment assess(Iterable<NoShow> history, Instant now) {
         Objects.requireNonNull(now, "now");
         Map<String, Instant> byBooking = new HashMap<>();
         for (NoShow event : Objects.requireNonNull(history, "history")) {
@@ -73,33 +81,41 @@ public final class NoShowPolicy {
             }
         }
 
-        // Keep equal instants: different bookings can share a pickup deadline.
-        var deadlines = new ArrayList<>(byBooking.values());
-        deadlines.sort(Comparator.naturalOrder());
+        // The allocation engine processes simultaneous deadlines in numeric ID order.
+        var misses = new ArrayList<NoShow>(byBooking.size());
+        byBooking.forEach((id, end) -> misses.add(new NoShow(id, end)));
+        misses.sort(Comparator.comparing(NoShow::windowEnd)
+                .thenComparingInt(miss -> miss.bookingId().length()).thenComparing(NoShow::bookingId));
 
-        Deque<Instant> round = new ArrayDeque<>();
+        Deque<NoShow> round = new ArrayDeque<>();
         Instant resumeAt = null;
-        for (Instant end : deadlines) {
+        for (NoShow miss : misses) {
+            Instant end = miss.windowEnd();
             if (resumeAt != null && end.isBefore(resumeAt)) {
                 continue; // A missed pickup during cooldown never extends the penalty.
             }
             expire(round, end);
-            round.addLast(end);
+            round.addLast(miss);
             if (round.size() == threshold) {
-                round.clear();
                 resumeAt = end.plus(cooldown);
+                if (now.isBefore(resumeAt)) {
+                    // Later misses through 'now' cannot affect the active suspension.
+                    return assessment(new Decision(false, 0, Optional.of(resumeAt)), round);
+                }
+                round.clear();
             }
         }
 
-        if (resumeAt != null && now.isBefore(resumeAt)) {
-            return new Decision(false, 0, Optional.of(resumeAt));
-        }
         expire(round, now);
-        return new Decision(true, round.size(), Optional.empty());
+        return assessment(new Decision(true, round.size(), Optional.empty()), round);
     }
 
-    private void expire(Deque<Instant> round, Instant at) {
-        while (!round.isEmpty() && Duration.between(round.getFirst(), at).compareTo(window) >= 0) {
+    private static Assessment assessment(Decision decision, Deque<NoShow> round) {
+        return new Assessment(decision, round.stream().map(NoShow::bookingId).toList());
+    }
+
+    private void expire(Deque<NoShow> round, Instant at) {
+        while (!round.isEmpty() && Duration.between(round.getFirst().windowEnd(), at).compareTo(window) >= 0) {
             round.removeFirst();
         }
     }

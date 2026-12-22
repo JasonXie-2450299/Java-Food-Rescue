@@ -50,6 +50,16 @@ public final class NoShowPolicyTest {
         check("independent second round", blocked(day(16)), DEFAULT.evaluate(rounds, day(9)));
         check("second recovery", allowed(0), DEFAULT.evaluate(rounds, day(16)));
 
+        evidence("filter expired entries", List.of("B"),
+                List.of(miss("A", -30), miss("B", -29)), T);
+        evidence("simultaneous triggers use booking sequence", List.of("2","9","10"),
+                List.of(miss("11",0),miss("10",0),miss("2",0),miss("9",0)),T);
+        evidence("retain original trigger beyond rolling window", List.of("A","B","C"),
+                List.of(miss("A",-31),miss("B",-5),miss("C",-2),miss("D",-1)),T);
+        evidence("post recovery starts a new round",List.of("G"),rounds,day(7));
+        evidence("only the active cooldown",List.of("G","H","I"),rounds,day(10));
+        evidence("recovery hides past triggers",List.of(),rounds,day(16));
+
         var custom = new NoShowPolicy(2, Duration.ofHours(1), Duration.ofMinutes(15));
         check("custom window", allowed(1), custom.evaluate(
                 List.of(new NoShow("A", T.minusSeconds(3600)), miss("B", 0)), T));
@@ -64,6 +74,12 @@ public final class NoShowPolicyTest {
 
     private static Instant day(int offset) {
         return T.plus(Duration.ofDays(offset));
+    }
+
+    private static void evidence(String name,List<String> expected,List<NoShow> misses,Instant at) {
+        List<String> actual=DEFAULT.assess(misses,at).roundBookingIds();
+        if (!expected.equals(actual)) throw new AssertionError(name + ": expected " + expected + ", got " + actual);
+        passed++;
     }
 
     private static NoShow miss(String id, int offset) {

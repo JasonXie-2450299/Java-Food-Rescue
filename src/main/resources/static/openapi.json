@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "FoodRescue 校园余餐预订与候补取餐 API",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "description": "### 连接本地服务\n\n在 Swagger Editor 或 Postman 导入 openapi.json。默认服务器为 http://127.0.0.1:8080 ，端口以实际配置为准。浏览器发起请求时应与服务同源。使用 Postman 联调时请启用 Cookie 管理并始终使用同一主机名。\n\n### 会话与防伪令牌\n\n1. 首次发送 GET /api/state，保存响应的 JSESSIONID Cookie 和正文中的 csrfToken。\n\n2. 所有 POST 均需同一份会话 Cookie，并把 csrfToken 原样放入 X-CSRF-Token 请求头。登录、注册和退出也需要。未声明请求体的接口无需发送内容。带请求体时使用 application/json。\n\n3. 登录、注册、切换角色或退出后再次 GET /api/state，以新令牌替换旧值。收到 403 CSRF 时先刷新会话，再决定是否重试。\n\n4. 多角色同时演示请使用独立 Cookie 环境。所有编号与凭证均应来自实际响应。示例账号、时间、令牌和取餐码均为虚构。\n\n### 预订规则\n\n同一学生每批只能参与一次。新申请使用批次编号，确认和取消使用参与记录编号。金额单位为人民币分。服务器按瞬时值判断时间边界，界面以北京时间显示。\n\n默认跨店滚动 30 天内第 3 笔未取餐触发 7 天冷却，从该笔取餐截止时刻起算。统计窗口左开右闭。被取消或候补超时的订单不计，冷却期间新逾期记录不延长限制。冷却使原排队和待确认资格失效，已确认订单仍可按期领取。实际参数见 state.policy。"
   },
   "servers": [
@@ -43,7 +43,7 @@
         ],
         "summary": "获取角色视图和 CSRF 令牌",
         "operationId": "getState",
-        "description": "允许匿名访问。初次调用会建立会话。学生可见本人参与记录与通知，商家只看本店批次，管理员可查看累计统计及最近事件。写操作成功或被拒后均建议刷新。通知异步生成，资格和确认期限以 bookings 为准。",
+        "description": "允许匿名访问，首次调用会建立会话。游客查看开放批次，学生另可查看自己参与过的历史批次、本人订单与通知。商家只看本店批次，管理员查看全部批次、累计统计及最近事件。写操作后请刷新。通知通过 JMS 异步送达，打开时请按 bookingId 查询订单的当前状态。",
         "security": [
           {},
           {
@@ -129,7 +129,8 @@
                       "eligibility": {
                         "canBook": true,
                         "countedNoShows": 0,
-                        "resumeAt": null
+                        "resumeAt": null,
+                        "roundBookingIds": []
                       },
                       "batches": [
                         {
@@ -173,7 +174,9 @@
                           "id": 118,
                           "message": "【晚间面包盲盒】已为你保留一份，请在 2031-04-01 18:08:00 前确认。",
                           "createdAt": "2031-04-01T10:03:00Z",
-                          "read": false
+                          "read": false,
+                          "bookingId": 72,
+                          "type": "OFFERED"
                         }
                       ],
                       "events": [],
@@ -202,7 +205,8 @@
                       "eligibility": {
                         "canBook": true,
                         "countedNoShows": 0,
-                        "resumeAt": null
+                        "resumeAt": null,
+                        "roundBookingIds": []
                       },
                       "batches": [
                         {
@@ -246,7 +250,9 @@
                           "id": 118,
                           "message": "【晚间面包盲盒】已为你保留一份，请在 2031-04-01 18:08:00 前确认。",
                           "createdAt": "2031-04-01T10:03:00Z",
-                          "read": false
+                          "read": false,
+                          "bookingId": 72,
+                          "type": "OFFERED"
                         }
                       ],
                       "events": [],
@@ -1007,9 +1013,30 @@
         "tags": [
           "预订与候补"
         ],
-        "summary": "将本人通知全部标为已读",
+        "summary": "将本人选定的通知标为已读",
         "operationId": "markNotificationsRead",
-        "description": "学生。修改所有已送达且尚未阅读的通知。后续新到的通知仍显示为未读。",
+        "description": "学生。传入当前列表的通知编号，避免误标新到的消息。空列表不作修改。兼容 1.0 客户端，省略 ids 时标记本人全部消息。",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ids": {
+                    "type": "array",
+                    "maxItems": 60,
+                    "items": {
+                      "type": "integer",
+                      "format": "int64",
+                      "minimum": 1
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "已更新本人通知。",
@@ -1968,7 +1995,8 @@
         "required": [
           "canBook",
           "countedNoShows",
-          "resumeAt"
+          "resumeAt",
+          "roundBookingIds"
         ],
         "properties": {
           "canBook": {
@@ -1986,6 +2014,14 @@
             "description": "仅在冷却期有值。到达该时刻即可发起新的申请。",
             "format": "date-time",
             "nullable": true
+          },
+          "roundBookingIds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "按取餐截止时间和编号升序排列。正常时为本轮计入的订单，冷却中为触发本次限制的订单。恢复后重计。"
           }
         },
         "nullable": true
@@ -2123,7 +2159,7 @@
           },
           "pickupCode": {
             "type": "string",
-            "description": "8 位取餐码，按字符串传送，保留前导零。",
+            "description": "仅本人已确认且取餐未结束时可见。8 位字符串，保留前导零。",
             "pattern": "^[0-9]{8}$",
             "minLength": 8,
             "maxLength": 8,
@@ -2152,7 +2188,9 @@
           "id",
           "message",
           "createdAt",
-          "read"
+          "read",
+          "bookingId",
+          "type"
         ],
         "properties": {
           "id": {
@@ -2172,6 +2210,25 @@
           "read": {
             "type": "boolean",
             "description": "是否已读。"
+          },
+          "bookingId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "对应本人订单的编号。"
+          },
+          "type": {
+            "type": "string",
+            "description": "订单状态事件或取餐开始提醒。PICKUP_REMINDER 不改变预订状态。",
+            "enum": [
+              "WAITING",
+              "OFFERED",
+              "RESERVED",
+              "PICKED_UP",
+              "CANCELLED",
+              "EXPIRED",
+              "NO_SHOW",
+              "PICKUP_REMINDER"
+            ]
           }
         }
       },
@@ -2204,7 +2261,7 @@
           },
           "type": {
             "type": "string",
-            "description": "变更后的状态。WAITING 为排队，OFFERED 为限时占位，RESERVED 为已预订，PICKED_UP 为已领取，CANCELLED 为主动退出，EXPIRED 为候补失效，NO_SHOW 为已预订但逾期未取。",
+            "description": "订单状态事件或取餐开始提醒。PICKUP_REMINDER 不改变预订状态。",
             "enum": [
               "WAITING",
               "OFFERED",
@@ -2212,7 +2269,8 @@
               "PICKED_UP",
               "CANCELLED",
               "EXPIRED",
-              "NO_SHOW"
+              "NO_SHOW",
+              "PICKUP_REMINDER"
             ]
           },
           "detail": {
@@ -2354,7 +2412,7 @@
           },
           "batches": {
             "type": "array",
-            "description": "商家仅能查看本店，其他访问者可查看全部批次。",
+            "description": "游客仅可见预订未截止的批次。学生另可见自己参与过的批次。商家仅可见本店批次。管理员可见全部批次。",
             "items": {
               "$ref": "#/components/schemas/BatchView"
             }

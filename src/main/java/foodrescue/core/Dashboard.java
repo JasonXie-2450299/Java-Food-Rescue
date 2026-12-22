@@ -19,11 +19,18 @@ public class Dashboard {
         Instant pickupStart,Instant pickupEnd,int available,int waiting,int offered,int reserved,int pickedUp,int noShow) {}
     public record MyBooking(Long id,Long batchId,String status,Integer position,Instant offerUntil,String pickupCode,
                             String reason,Instant createdAt,boolean fromWaitlist) {}
-    public record Message(Long id,String message,Instant createdAt,boolean read) {}
+    public record Message(Long id,String message,Instant createdAt,boolean read,Long bookingId,String type) {}
+    public record Eligibility(boolean canBook,int countedNoShows,Instant resumeAt,List<Long> roundBookingIds) {
+        static Eligibility from(NoShowPolicy.Assessment assessment) {
+            var decision=assessment.decision();
+            return new Eligibility(decision.canBook(),decision.countedNoShows(),decision.resumeAt().orElse(null),
+                    assessment.roundBookingIds().stream().map(Long::valueOf).toList());
+        }
+    }
     public record Audit(Long id,Long batchId,Long bookingId,String type,String detail,Instant createdAt) {}
     public record StoreStats(String storeName,int published,int pickedUp,int waitlistPickups,int noShows) {}
     public record Stats(int published,int pickedUp,int waitlistPickups,int noShows,List<StoreStats> stores) {}
-    public record Page(Instant now,String csrfToken,boolean demo,FoodRescueApplication.PolicySettings policy,UserView user,NoShowPolicy.Decision eligibility,
+    public record Page(Instant now,String csrfToken,boolean demo,FoodRescueApplication.PolicySettings policy,UserView user,Eligibility eligibility,
             List<BatchView> batches,List<MyBooking> bookings,List<Message> notifications,List<Audit> events,Stats stats) {}
 
     private final EntityManager em;
@@ -68,15 +75,17 @@ public class Dashboard {
         UserView view=user==null ? null : new UserView(user.id,user.username,user.name,user.role,
                 user.storeId,merchant?stores.get(user.storeId).name:null);
 
-        Map<Long,Count> counts=new HashMap<>();
-        for (Object[] r:em.createQuery("""
-                select b.batchId,b.status,b.fromWaitlist,count(b) from Booking b
-                group by b.batchId,b.status,b.fromWaitlist
-                """,Object[].class).getResultList()) {
-            counts.computeIfAbsent((Long)r[0],ignored->new Count())
-                    .include((String)r[1],(Boolean)r[2],Math.toIntExact((Long)r[3]));
-        }
-        List<Batch> rows=merchant?batches.findByStoreIdOrderByIdAsc(user.storeId):batches.findAllByOrderByIdAsc();
+        List<Batch> rows;
+        if (admin) rows=batches.findAllByOrderByIdAsc();
+        else if (merchant) rows=batches.findByStoreIdOrderByIdAsc(user.storeId);
+        else if (student) rows=em.createQuery("""
+                select b from Batch b where b.closeAt > :now or exists
+                (select 1 from Booking r where r.batchId=b.id and r.studentId=:student)
+                order by b.id
+                """,Batch.class).setParameter("now",now).setParameter("student",userId).getResultList();
+        else rows=em.createQuery("select b from Batch b where b.closeAt > :now order by b.id",Batch.class)
+                .setParameter("now",now).getResultList();
+        Map<Long,Count> counts=countsFor(rows);
         List<BatchView> cards=new ArrayList<>();
         Map<Long,Instant> ends=new HashMap<>();
         for (Batch b:rows) {
@@ -91,26 +100,24 @@ public class Dashboard {
 
         List<MyBooking> mine=new ArrayList<>();
         List<Message> messages=new ArrayList<>();
-        NoShowPolicy.Decision eligibility=null;
+        Eligibility eligibility=null;
         if (student) {
             List<NoShowPolicy.NoShow> history=new ArrayList<>();
+            Map<Long,Integer> positions=queuePositions(userId);
             for (Booking b:bookings.findByStudentIdOrderByIdDesc(userId)) {
                 if ("NO_SHOW".equals(b.status)) history.add(new NoShowPolicy.NoShow(b.id.toString(),ends.get(b.batchId)));
-                Integer position=null;
-                if ("WAITING".equals(b.status)) {
-                    position=em.createQuery("""
-                            select count(q) from Booking q where q.batchId=:batch and q.status='WAITING'
-                            and q.queueNo <= :num
-                            """,Long.class).setParameter("batch",b.batchId).setParameter("num",b.queueNo)
-                            .getSingleResult().intValue();
-                }
-                mine.add(new MyBooking(b.id,b.batchId,b.status,position,b.offerUntil,
-                    "RESERVED".equals(b.status)?b.pickupCode:null,b.reason,b.createdAt,b.fromWaitlist));
+                boolean validCode="RESERVED".equals(b.status) && now.isBefore(ends.get(b.batchId));
+                mine.add(new MyBooking(b.id,b.batchId,b.status,positions.get(b.id),b.offerUntil,
+                    validCode?b.pickupCode:null,b.reason,b.createdAt,b.fromWaitlist));
             }
-            eligibility=policy.evaluate(history,now);
-            for (Notice n:em.createQuery("select n from Notice n where n.studentId=:id order by n.eventId desc",Notice.class)
-                    .setParameter("id",userId).setMaxResults(60).getResultList())
-                messages.add(new Message(n.id,n.message,n.createdAt,n.seen));
+            eligibility=Eligibility.from(policy.assess(history,now));
+            for (Object[] r:em.createQuery("""
+                    select n,e.bookingId,e.type from Notice n join BookingEvent e on e.id=n.eventId
+                    where n.studentId=:id and e.studentId=:id order by n.eventId desc
+                    """,Object[].class).setParameter("id",userId).setMaxResults(60).getResultList()) {
+                Notice n=(Notice)r[0];
+                messages.add(new Message(n.id,n.message,n.createdAt,n.seen,(Long)r[1],(String)r[2]));
+            }
         }
 
         List<Audit> events=new ArrayList<>();
@@ -137,9 +144,42 @@ public class Dashboard {
                 view,eligibility,cards,mine,messages,events,stats);
     }
 
+    // Limit the aggregation to visible batches, including the student's own history.
+    private Map<Long,Count> countsFor(List<Batch> rows) {
+        Map<Long,Count> counts=new HashMap<>();
+        if (rows.isEmpty()) return counts;
+        for (Object[] r:em.createQuery("""
+                select b.batchId,b.status,b.fromWaitlist,count(b) from Booking b
+                where b.batchId in :ids and b.status not in ('CANCELLED','EXPIRED')
+                group by b.batchId,b.status,b.fromWaitlist
+                """,Object[].class).setParameter("ids",rows.stream().map(b->b.id).toList()).getResultList()) {
+            counts.computeIfAbsent((Long)r[0],ignored->new Count())
+                    .include((String)r[1],(Boolean)r[2],Math.toIntExact((Long)r[3]));
+        }
+        return counts;
+    }
+
+    private Map<Long,Integer> queuePositions(long studentId) {
+        Map<Long,Integer> positions=new HashMap<>();
+        for (Object[] r:em.createQuery("""
+                select me.id,count(q) from Booking me join Booking q on q.batchId=me.batchId
+                where me.studentId=:student and me.status='WAITING'
+                    and q.status='WAITING' and q.queueNo<=me.queueNo
+                group by me.id
+                """,Object[].class).setParameter("student",studentId).getResultList()) {
+            positions.put((Long)r[0],Math.toIntExact((Long)r[1]));
+        }
+        return positions;
+    }
+
     @Transactional
-    public void markRead(long studentId) {
-        em.createQuery("update Notice n set n.seen=true where n.studentId=:id and n.seen=false")
-                .setParameter("id",studentId).executeUpdate();
+    public void markRead(long studentId,List<Long> ids) {
+        if (ids!=null && ids.isEmpty()) return;
+        // A 1.0 client without a selection explicitly marks its whole inbox as read.
+        String filter=ids==null?"":" and n.id in :ids";
+        var query=em.createQuery("update Notice n set n.seen=true where n.studentId=:id and n.seen=false"+filter)
+                .setParameter("id",studentId);
+        if (ids!=null) query.setParameter("ids",ids);
+        query.executeUpdate();
     }
 }

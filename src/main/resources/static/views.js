@@ -1,5 +1,7 @@
 import {icon,esc,types,roleLabel,accounts,pic,money,ms,local,md,hm,stamp,today,slot,hint,empty,label,btn,link,title,metrics,rate,s,now,batch,active,own,role,home,states,price,block,policy,gallery} from "./helpers.js";
 
+import {agenda,currentOrders,messageRow,phase,phaseNames} from "./tasks.js";
+
 function toolbar(){
  const {demo,user,notifications}=s.data,unread=notifications.filter(n=>!n.read).length;
  const pages=role()==="MERCHANT"?[["shop","批次管理"],["publish","发布余餐"],["redeem","取餐核销"]]:role()==="ADMIN"?[["admin","运营看板"],["audit","事件记录"]]:[["market","今日余餐"],["mine","我的预订"]];
@@ -19,7 +21,7 @@ function boxCard(b){
  <div class="copy"><p class="store">${icon("shop",15)}${esc(b.storeName)}</p>
  <h3><button data-action="detail" data-id="${b.id}">${esc(b.title)}</button></h3>
  <div class="sub">${icon("clock",16)}<span>${slot(b,now())} 取餐</span></div>
- <div class="card-bottom">${price(b)}${btn(action,ended?"past":booked?"mine":"choose",b.available&&!booked&&!block()?"solid compact":"soft compact",b.id)}</div>
+ <div class="card-bottom">${price(b)}${btn(action,ended?"past":booked?"order":"choose",b.available&&!booked&&!block()?"solid compact":"soft compact",booked&&!ended?booked.id:b.id)}</div>
  </div></article>`;
 }
 function choices(){
@@ -37,7 +39,7 @@ function market(){
  <h1>趁新鲜，<span>别浪费。</span></h1>
  <p>预订校园当日余餐，<span class="tagline">到店付款领取。</span></p>
  </div><img src="/assets/hero.svg" alt=""></section>
- ${policy()}
+ ${agenda()}${policy()}
  <div class="market-head"><h2>今日余餐<span id="total">${n}</span></h2><div class="filters">
  <label class="search">${icon("search",17)}<input type="search" id="search" placeholder="搜索餐品、店铺或地点" aria-label="搜索餐品、店铺或地点" value="${esc(s.q)}"></label>
  <label class="sort">${icon("sort",16)}<select aria-label="排序" id="sort">${[["default","默认排序"],["price","价格从低到高"],["close","即将截止"],["pickup","最早取餐"]].map(([k,v])=>`<option value="${k}" ${s.order===k?"selected":""}>${v}</option>`).join("")}</select>${icon("down",16)}</label>
@@ -48,23 +50,26 @@ function market(){
 }
 function bookingRow(o){
  const b=batch(o.batchId);if(!b)return "";
- const reserved=o.status==="RESERVED",offered=o.status==="OFFERED";
- const detail=reserved?`<div class="pickup"><span>到店出示取餐码</span><strong>${esc(o.pickupCode)}</strong></div>`:
+ const status=phase(o,b),ready=status==="READY",reserved=ready||status==="RESERVED",offered=status==="OFFERED";
+ const detail=status==="SETTLING"?`<span class="muted">时限已过，正在同步结果</span>`:
+ reserved?`<div class="pickup"><span>到店出示取餐码</span><strong>${esc(o.pickupCode)}</strong></div>`:
  offered?`<div class="countdown">请在 <b data-until="${ms(o.offerUntil)}">--:--</b> 内确认</div>`:
  o.status==="WAITING"?`<strong class="position">当前排在第 ${esc(o.position)} 位</strong>`:
  o.reason?`<p class="muted">${esc(o.reason)}</p>`:"";
- const cancel=active(o)&&(!reserved||ms(b.closeAt)>now())?btn(reserved?"取消预订":offered?"放弃资格":"退出候补","cancel","ghost compact",o.id):"";
+ const cancel=active(o)&&ms(b.closeAt)>now()&&status!=="SETTLING"?btn(reserved?"取消预订":offered?"放弃资格":"退出候补","cancel","ghost compact",o.id):"";
+ const timeNote=ready?`<span class="deadline live">取餐剩余 <b data-until="${ms(b.pickupEnd)}"></b></span>`:
+   reserved?`<span class="deadline">${cancel?stamp(b.closeAt)+" 前可取消":"已截单，请按时领取"}</span>`:"";
  return `<article class="line-card" id="record-${b.id}" tabindex="-1">
  <img class="thumb" src="${pic(b.category)}" alt="">
- <div class="line-info"><div class="row">${label(states[o.status]||o.status,active(o)?offered?"orange":"green":"")}<span class="muted">${esc(b.storeName)}</span></div>
+ <div class="line-info"><div class="row">${label(phaseNames[status],active(o)?offered?"orange":"green":"")}<span class="muted">${esc(b.storeName)}</span></div>
  <h3><button data-action="detail" data-id="${b.id}">${esc(b.title)} ${icon("arrow",15)}</button></h3>
  <p class="sub">${icon("clock",16)}${slot(b,now())}</p>
  <p class="sub">${icon("pin",16)}${esc(b.location)}</p>
  <p class="sub">订单 #${o.id} · 到店支付 ¥${money(b.priceCents)}</p></div>
- <div class="line-right">${detail}<div class="row">${cancel}${offered&&!block()?btn("确认递补","confirm","solid compact",o.id):""}</div></div></article>`;
+ <div class="line-right">${detail}${timeNote}<div class="row">${cancel}${offered&&!block()?btn("确认递补","confirm","solid compact",o.id):""}</div></div></article>`;
 }
 function mine(){
- const current=s.data.bookings.filter(active),past=s.data.bookings.filter(o=>!active(o));
+ const current=currentOrders().map(task=>task.o),past=s.data.bookings.filter(o=>!active(o));
  const view=s.history?past:current;
  return title("我的预订","到店后请向商家出示取餐码，付款后完成核销。",link("浏览余餐","market","soft"))+policy()+
  `<div class="tabs gap">${btn(`进行中 ${current.length}`,"current",!s.history?"chosen":"")}${btn(`历史记录 ${past.length}`,"history",s.history?"chosen":"")}</div>`+
@@ -72,7 +77,9 @@ function mine(){
 }
 function messages(){
  const notices=s.data.notifications;
- return title("消息通知","预订进度与取餐提醒",notices.some(n=>!n.read)?btn("全部标记已读","read","soft"):"")+(notices.length?`<div class="panel inset">${notices.map(n=>`<article class="message ${n.read?"":"unseen"}"><div class="dot"></div><div><p>${esc(n.message)}</p><small>${stamp(n.createdAt)}</small></div></article>`).join("")}</div>`:empty("暂无消息"));
+ const unread=notices.filter(n=>!n.read).length;
+ return title("消息通知",unread?`${unread} 条未读 · 预订进度与取餐提醒`:"预订进度与取餐提醒",unread?btn("全部标记已读","read","soft"):"")+
+   (notices.length?`<div class="panel inset">${notices.map(messageRow).join("")}</div>`:empty("暂无消息"));
 }
 function shop(){
  const list=s.data.batches,tot=k=>list.reduce((a,b)=>a+b[k],0), visible=s.shopAll?list:list.filter(b=>ms(b.pickupEnd)>now());

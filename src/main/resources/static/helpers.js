@@ -32,6 +32,7 @@ const local=v=>new Date(ms(v)+8*3600000).toISOString().slice(0,16);
 const md=v=>local(v).slice(5,10).replace("-","月")+"日";
 const hm=v=>local(v).slice(11,16);
 const stamp=v=>md(v)+" "+hm(v);
+const exact=v=>stamp(v)+":"+String(new Date(v).getUTCSeconds()).padStart(2,"0");
 const today=(v,now)=>local(v).slice(0,10)===local(now).slice(0,10);
 const slot=(b,now)=>`${today(b.pickupStart,now)?"今日":md(b.pickupStart)} ${hm(b.pickupStart)}–${today(b.pickupStart,b.pickupEnd)?"":md(b.pickupEnd)+" "}${hm(b.pickupEnd)}`;
 const hint=(text,cls="")=>`<div class="hint ${cls}">${icon("info")}<div>${text}</div></div>`;
@@ -46,9 +47,9 @@ const actions=items=>items.map(([text,key,style,id])=>btn(text,key,style,id)).jo
 
 const s={data:null,page:"market",sync:0,q:"",category:"all",fast:false,order:"default",history:false,eventFilter:"",shopAll:false};
 const now=()=>ms(s.data.now)+Date.now()-s.sync;
-const batch=id=>s.data.batches.find(b=>String(b.id)===String(id));
+const batch=id=>s.byId.get(Number(id));
 const active=o=>["WAITING","RESERVED","OFFERED"].includes(o.status);
-const own=b=>s.data.bookings.find(o=>o.batchId===b.id);
+const own=b=>s.mine.get(b.id);
 const role=()=>s.data?.user?.role;
 const home=()=>({ADMIN:"admin",MERCHANT:"shop",STUDENT:"market"}[role()]||"market");
 const states={WAITING:"候补中",OFFERED:"待确认",RESERVED:"已预订",PICKED_UP:"已领取",EXPIRED:"资格过期",NO_SHOW:"逾期未取",CANCELLED:"已取消"};
@@ -57,11 +58,14 @@ function block(){return s.data.eligibility?.canBook===false}
 function policy(){
  const e=s.data.eligibility;
  const {limit,windowDays,cooldownDays}=s.data.policy;
- if(block())return hint(`<strong>预订暂停至 ${stamp(e.resumeAt)}</strong>近 ${windowDays} 天累计 ${limit} 次未取餐，暂时无法预订、加入候补或确认递补。已确认的订单仍可正常取餐。`,"warning");
- return e?.countedNoShows?hint(`近 ${windowDays} 天已有 ${e.countedNoShows} 次未取餐。累计 ${limit} 次后将暂停预订和候补 ${cooldownDays} 天，请在截止前取消不需要的预订。`,"warning"):"";
+ if(!e || (e.canBook && !e.countedNoShows))return "";
+ const text=block()
+   ? `<strong>预订暂停至 ${exact(e.resumeAt)}</strong>触发时近 ${windowDays} 天累计 ${limit} 次未取餐。暂停新预订和候补，已确认的订单仍可正常取餐。`
+   : `<strong>本轮已有 ${e.countedNoShows} 次未取餐</strong>${windowDays} 天内累计 ${limit} 次将暂停申请 ${cooldownDays} 天。无法到店时，请在截单前取消。`;
+ return hint(text+btn("查看计入的订单 "+icon("arrow",14),"evidence","evidence-link"),"warning");
 }
 function gallery(){
  return `<div class="cards">${Object.entries(types).map(([k,v],index)=>`<label><input type="radio" name="category" value="${k}" ${index===0?"checked":""} required><span><img alt="" src="${pic(k)}">${v}</span></label>`).join("")}</div>`;
 }
 
-export {icon,esc,types,roleLabel,accounts,pic,money,ms,local,md,hm,stamp,today,slot,hint,empty,label,btn,link,title,metrics,rate,s,now,batch,active,own,role,home,states,price,block,policy,gallery};
+export {icon,esc,types,roleLabel,accounts,pic,money,ms,local,md,hm,stamp,exact,today,slot,hint,empty,label,btn,link,title,metrics,rate,s,now,batch,active,own,role,home,states,price,block,policy,gallery};

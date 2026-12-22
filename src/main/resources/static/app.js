@@ -2,18 +2,29 @@ import {icon,esc,types,roleLabel,accounts,pic,money,ms,local,md,hm,stamp,today,s
 
 import {toolbar,views,choices} from "./views.js";
 import * as M from "./modals.js";
+import {evidenceBody,phase} from "./tasks.js";
 
 const $=id=>document.getElementById(id);
 const dialog=$("dialog"),main=$("main");
 let requestedBatch=null,toastTimer,serial=0,writing=false,desired="",revision="",stale=false;
-const modal=html=>{
+let livePanel=null,liveMarkup="",nextBoundary=Infinity;
+const modal=(html,renderAgain=null)=>{
+ livePanel=renderAgain;
+ liveMarkup=html;
  $("modal").innerHTML=html;
  if(!dialog.open)dialog.showModal();
  dialog.scrollTop=0;
 };
 function close(){
+ livePanel=null;
  if(dialog.open)dialog.close();
  $("modal").replaceChildren();
+}
+function syncPanel(){
+ if(!dialog.open||!livePanel)return;
+ const html=livePanel();
+ if(!html){close();return}
+ if(html!==liveMarkup)modal(html,livePanel);
 }
 function toast(text,bad=false){
  const target=$("notice");
@@ -30,11 +41,30 @@ function problem(message){
 }
 function tick(){
  if(!s.data)return;
+ const at=now();
+ if(at>=nextBoundary&&!writing){
+  scheduleBoundary(at);
+  renderChanges();
+  poll();
+ }
  document.querySelectorAll("[data-clock]").forEach(el=>el.textContent=hm(now()));
  document.querySelectorAll("[data-until]").forEach(el=>{
   const r=Math.max(0,Math.ceil((Number(el.dataset.until)-now())/1000));
-  el.textContent=Math.floor(r/60)+":"+String(r%60).padStart(2,"0");
+  const two=v=>String(v).padStart(2,"0");
+  el.textContent=(r>=3600?Math.floor(r/3600)+":"+two(Math.floor(r/60)%60):Math.floor(r/60))+":"+two(r%60);
  });
+}
+function scheduleBoundary(at){
+ nextBoundary=Infinity;
+ const check=value=>{
+  const t=ms(value);
+  if(t>at&&t<nextBoundary)nextBoundary=t;
+ };
+ for(const b of s.data.batches){
+  check(b.closeAt);check(b.pickupStart);check(b.pickupEnd);
+ }
+ for(const o of s.data.bookings)if(o.offerUntil)check(o.offerUntil);
+ if(block())check(s.data.eligibility.resumeAt);
 }
 function list(){
  const data=choices();
@@ -76,7 +106,21 @@ async function api(path,body){
 }
 function version(data){
  const {now:clock,csrfToken,...rest}=data;
- return JSON.stringify(rest)+data.batches.map(b=>ms(b.closeAt)>ms(clock)?"1":"0").join("");
+ const at=ms(clock);
+ return JSON.stringify(rest)+local(clock).slice(0,10)+data.batches.map(b=>
+   at<ms(b.closeAt)?"0":at<ms(b.pickupStart)?"1":at<ms(b.pickupEnd)?"2":"3").join("");
+}
+function renderChanges(){
+ redraw();
+ if(!["publish","redeem"].includes(s.page)){
+   const focused=document.activeElement;
+   const selection=focused&&focused===$("search")?[focused.selectionStart,focused.selectionEnd]:null;
+   const scroll=document.querySelector(".categories")?.scrollLeft;
+   main.innerHTML=views[s.page]();
+   if(scroll&&s.page==="market")document.querySelector(".categories").scrollLeft=scroll;
+   if(selection&&$("search")){$("search").focus({preventScroll:true});$("search").setSelectionRange(...selection)}
+ }
+ syncPanel();
 }
 async function refresh(force=false){
  const id=++serial;
@@ -85,16 +129,18 @@ async function refresh(force=false){
  const v=version(data),first=!s.data,session=!first&&data.user?.id!==s.data.user?.id;
  const changed=revision!==v;
  s.data=data;s.sync=Date.now();revision=v;stale=false;
- if(force)return;
- if(first||session)return route(first?location.hash.slice(1):home());
- if(changed){
-   redraw();
-   if(s.page==="market") {
-     const focused=document.activeElement,selection=focused===$("search")?[focused.selectionStart,focused.selectionEnd]:null;
-     main.innerHTML=views.market();
-     if(selection){$("search").focus({preventScroll:true});$("search").setSelectionRange(...selection)}
-   }else if(!["publish","redeem"].includes(s.page))show();
+ s.byId=new Map(data.batches.map(b=>[b.id,b]));
+ s.mine=new Map(data.bookings.map(o=>[o.batchId,o]));
+ scheduleBoundary(ms(data.now));
+ if(session){
+   Object.assign(s,{history:false,shopAll:false,eventFilter:"",q:"",category:"all",fast:false,order:"default"});
+   if(!force){desired="";requestedBatch=null}
+   route(home());
+   return;
  }
+ if(force)return;
+ if(first)return route(location.hash.slice(1));
+ if(changed)renderChanges();
  tick();
 }
 async function init(){
@@ -102,22 +148,25 @@ async function init(){
    main.innerHTML=empty("暂时无法连接服务",e.message,btn("重新连接","reload","solid"));
  }
 }
-async function post(path,body={},after){
+async function post(path,body={},after,onAccepted){
  if(writing)return;
  writing=true;++serial;
  document.body.classList.add("busy");
  const old=s.data.user?.id;
  try{
   const result=await api(path,body);
+  // A subsequent state fetch can fail. Preserve an acknowledged merchant receipt.
+  if(onAccepted)onAccepted(result);
   try{await refresh(true)}catch{
     close();toast("操作已提交，数据同步中，请稍后刷新查看。",true);stale=true;return;
   }
   close();
-  if(old!==s.data.user?.id){
-   Object.assign(s,{history:false,shopAll:false,eventFilter:"",q:"",category:"all",fast:false,order:"default"});
+  if(old!==s.data.user?.id&&!["login","register","logout"].includes(path)){
+   desired="";requestedBatch=null;
+   return toast("当前账号已切换，已刷新页面。");
   }
   if(after)after(result);
-  else show();
+  else if(!onAccepted)show();
  }catch(e){
   try{await refresh()}catch{stale=true}
   problem(e.message);
@@ -125,15 +174,30 @@ async function post(path,body={},after){
 }
 function loginDone(){
  const target=role()==="STUDENT"&&desired?desired:home(); const pending=role()==="STUDENT"&&requestedBatch?batch(requestedBatch):null; requestedBatch=null;desired="";
- route(target); if(pending){modal(M.details(pending));return}
+ route(target); if(pending){handlers.detail(pending.id);return}
  toast("已登录 · "+s.data.user.name);
 }
 const handlers={
  cat(id){s.category=id;document.querySelectorAll("[data-action=cat]").forEach(e=>e.setAttribute("aria-pressed",String(e.dataset.id===id)));list()},
  clear(){Object.assign(s,{category:"all",q:"",fast:false,order:"default"});show()},
- detail(id){const b=batch(id);if(b)modal(M.details(b))},
+ detail(id){
+  const render=()=>batch(id)?M.details(batch(id)):null;
+  if(batch(id))modal(render(),render);
+ },
  choose(id){handlers.detail(id)},
  mine(){s.history=false;route("mine")},
+ order(id){
+   const o=s.data.bookings.find(o=>o.id===Number(id));
+   if(!o)return toast("订单状态已更新，请重新查看。",true);
+   s.history=!active(o);
+   route("mine");
+   const el=$("record-"+o.batchId);
+   el?.focus({preventScroll:true});el?.scrollIntoView({block:"center"});
+ },
+ evidence(){
+   const render=()=>s.data.eligibility?.roundBookingIds.length?M.shell("本轮未取餐记录",evidenceBody()):null;
+   if(render())modal(render(),render);
+ },
  past(id){s.history=true;route("mine");const item=$("record-"+id);item?.focus({preventScroll:true});item?.scrollIntoView({block:"center"})},
  current(){s.history=false;show()},
  history(){s.history=true;show()},
@@ -155,10 +219,18 @@ const handlers={
    const o=s.data.bookings.find(o=>String(o.id)===id);
    if(!o)return;
    const name=o.status==="WAITING"?"退出候补":o.status==="OFFERED"?"放弃资格":"取消预订";
-   modal(M.shell(name+"？",`<p>${esc(batch(o.batchId)?.title)}</p><p>操作后将释放名额或移除排位，无法撤销。</p><div class="row end gap-top">${btn("保留","close","ghost")}${btn("确认"+name,"cancelYes","solid danger",id)}</div>`));
+   const render=()=>{
+     const b=batch(o.batchId),current=b&&own(b);
+     if(!current||current.status!==o.status||phase(current,b)==="SETTLING"||now()>=ms(b.closeAt))return null;
+     return M.shell(name+"？",`<p>${esc(b.title)}</p><p>操作后将释放名额或移除排位，无法撤销。</p><div class="row end gap-top">${btn("保留","close","ghost")}${btn("确认"+name,"cancelYes","solid danger",id)}</div>`);
+   };
+   if(render())modal(render(),render);
  },
  cancelYes(id){return post(`bookings/${id}/cancel`,{},()=>{show();toast("已取消，当前记录移入历史订单")})},
- read(){return post("notifications/read",{},()=>{show();toast("消息已全部标记为已读")})},
+ read(){
+  const ids=s.data.notifications.filter(n=>!n.read).map(n=>n.id);
+  return post("notifications/read",{ids},()=>{show();toast("当前列表已标记为已读")});
+ },
  clock(){modal(M.clock())},
  advance(value){return post("demo/advance",{minutes:Number(value)},()=>{if(["publish","redeem"].includes(s.page)){redraw();tick()}else show();modal(M.clock())})},
  reset(){modal(M.shell("确定重置演示环境？",`<p>此操作会清空所有用户的预订并重置示例数据和时间，保留注册账号。现有预订无法恢复。</p><div class="row end gap-top">${btn("取消","close","ghost")}${btn("确认清除全部预订","resetYes","solid danger")}</div>`))},
@@ -166,7 +238,11 @@ const handlers={
 };
 function request(id,path){
  if(!role()){desired="market";requestedBatch=id;return modal(M.login())}
- return post(`batches/${id}/${path}`,{},()=>{show();modal(M.receipt(batch(id)))});
+ return post(`batches/${id}/${path}`,{},()=>{
+   show();
+   const render=()=>batch(id)?M.receipt(batch(id)):null;
+   if(render())modal(render(),render);
+ });
 }
 document.addEventListener("click",async e=>{
  if(e.target===dialog){const rect=dialog.getBoundingClientRect();if(e.clientX<rect.left||e.clientX>rect.right||e.clientY<rect.top||e.clientY>rect.bottom)handlers.close();return}
@@ -205,8 +281,8 @@ document.addEventListener("submit",async e=>{
  if(f.id==="redeem"){
    clearResult();
    f.reset();
-   return await post("pickups/redeem",data,result=>{
-     show();
+   return await post("pickups/redeem",data,null,result=>{
+     if(!$("redeem-result"))return;
      $("redeem-result").innerHTML=hint("<strong>领取成功 · "+esc(result.title)+"</strong>到店收款 ¥"+money(result.priceCents)+"，请将餐品交给学生。");
      document.querySelector("[name=pickupCode]").focus();
    });

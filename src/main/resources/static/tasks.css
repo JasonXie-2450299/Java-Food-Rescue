@@ -1,0 +1,44 @@
+.agenda {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-top: 18px;
+  padding: 14px 22px 14px 14px;
+  background: #fff;
+  border: 1px solid #c9dfce;
+  border-radius: 18px;
+}
+.agenda img { width: 104px; height: 82px; object-fit: cover; border-radius: 12px }
+.task-copy { flex: 1; min-width: 0 }
+.task-copy h2 { margin: 2px 0; font-size: 19px }
+.task-copy p { color: var(--muted); font-size: 14px }
+.task-caption { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-weight: 650; font-size: 13px }
+.task-caption span { margin-left: 4px; color: var(--muted); font-weight: 400 }
+.task-caption,.task-copy b,.deadline.live { color: var(--pine) }
+.attention { border-color: #f2cea4 }
+.attention .task-caption,.attention b { color: var(--clay) }
+.deadline { color: var(--muted); font-size: 13px }
+.line-card:focus { outline: 2px solid var(--leaf); outline-offset: 2px }
+.hint .btn.evidence-link { display: flex; padding: 0; margin-top: 6px; color: inherit; font-size: 14px }
+.evidence-link:hover { text-decoration: underline }
+.evidence { padding: 0; margin: 16px 0; list-style: none }
+.evidence li+li { border-top: 1px solid var(--line) }
+.evidence button { display: flex; gap: 12px; align-items: center; width: 100%; padding: 12px 0; text-align: left }
+.evidence button:hover { background: var(--paper) }
+.evidence img { width: 62px; height: 62px; border-radius: 10px; object-fit: cover }
+.evidence span { flex: 1; overflow-wrap: anywhere }
+.evidence small { display: block; color: var(--muted) }
+.restore,.message-head,.message-order { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px }
+.restore { margin-bottom: 14px; background: var(--sand); color: #8d4a19; padding: 12px; border-radius: 10px; font-size: 14px }
+.message-body { min-width: 0; flex: 1 }
+.message-body p { margin: 5px 0 }
+.message-order .btn.link { font-size: 13px; padding: 3px 0 }
+@media (max-width: 610px) {
+  .agenda { gap: 8px 12px; padding: 14px; display: grid; grid-template-columns: 64px 1fr }
+  .agenda img { width: 64px; height: 68px }
+  .agenda .btn { grid-column: 1/-1; width: 100% }
+  .task-copy h2 { font-size: 17px }
+  .task-copy p,.task-caption { font-size: 12px }
+  .message { gap: 9px }
+  .message-body p { font-size: 14px }
+}

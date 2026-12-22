@@ -55,21 +55,25 @@ def round_trip(directory, expected=None):
             if expected is None:
                 bid = state()["batches"][0]["id"]
                 post(f"batches/{bid}/reserve", {})
-                post("demo/advance", {"minutes": 2})
-                for _ in range(60):
-                    if state()["notifications"]:
-                        break
-                    time.sleep(.25)
+                post("demo/advance", {"minutes": 30})
+            for _ in range(80):
+                if len(state()["notifications"]) >= 2:
+                    break
+                time.sleep(.25)
             s = state()
-            assert len(s["bookings"]) == len(s["notifications"]) == 1
+            assert len(s["bookings"]) == 1
+            assert sorted(n["type"] for n in s["notifications"]) == ["PICKUP_REMINDER","RESERVED"]
             row = s["bookings"][0]
             assert row["status"] == "RESERVED" and len(row["pickupCode"]) == 8
-            signature = (row["id"], row["pickupCode"], s["notifications"][0]["id"])
+            assert all(n["bookingId"] == row["id"] for n in s["notifications"])
+            signature = (row["id"], row["pickupCode"], sorted(n["id"] for n in s["notifications"]))
             if expected is not None:
                 assert expected == signature
                 assert s["batches"][0]["available"] == 0
-                assert len(s["batches"]) == 11
+                assert len(s["batches"]) == 6
+                post("demo/advance", {"minutes": 1})
             time.sleep(1)
+            assert len(state()["notifications"]) == 2
             return signature
         finally:
             app.terminate()
@@ -80,4 +84,4 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory(dir=root / "work") as directory:
         signature = round_trip(directory)
         round_trip(directory, signature)
-    print("PASS restart: same booking, ticket and JMS notification. No duplicate batches.")
+    print("PASS restart: same booking, ticket and JMS messages. No duplicate pickup reminders or visible batches.")

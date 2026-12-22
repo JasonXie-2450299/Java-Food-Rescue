@@ -7,6 +7,7 @@ import jakarta.validation.constraints.*;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 import java.util.Locale;
+import java.util.List;
 import java.util.Map;
 import java.time.Clock;
 
@@ -18,6 +19,7 @@ public class ApiController {
         @NotBlank @Size(min=8,max=64) String password, @NotBlank @Size(max=24) String name) {}
     public record Ticket(@NotBlank String pickupCode) {}
     public record Jump(int minutes) {}
+    public record ReadNotices(@Size(max=60) List<@NotNull @Positive Long> ids) {}
 
     private final AccountRepository accounts;
     private final BatchRepository batches;
@@ -120,8 +122,8 @@ public class ApiController {
 
     @RequireRole("STUDENT")
     @PostMapping("/notifications/read")
-    public Map<String,Boolean> read() {
-        dashboard.markRead(actor().id);
+    public Map<String,Boolean> read(@Valid @RequestBody(required=false) ReadNotices body) {
+        dashboard.markRead(actor().id,body==null?null:body.ids());
         return OK;
     }
 

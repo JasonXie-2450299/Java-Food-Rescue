@@ -7,6 +7,7 @@ import java.time.Instant;
 @Table(name="bookings",
     uniqueConstraints=@UniqueConstraint(name="uq_student_per_batch",columnNames={"batch_id","student_id"}),
     indexes={@Index(name="idx_waitlist",columnList="batch_id,status,queue_no"),
+             @Index(name="idx_active_batches",columnList="status,batch_id"),
              @Index(name="idx_student_history",columnList="student_id,status")})
 public class Booking {
     @Id @GeneratedValue(strategy=GenerationType.IDENTITY) public Long id;

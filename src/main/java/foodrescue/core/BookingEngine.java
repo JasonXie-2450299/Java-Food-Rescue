@@ -17,13 +17,13 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * Every writer takes the allocation gate before reading the clock or any bookings.
@@ -46,16 +46,19 @@ public class BookingEngine {
     private final Clock clock;
     private final NoShowPolicy policy;
     private final EventLog events;
+    private final PickupReminders reminders;
     private final SecureRandom random = new SecureRandom();
 
-    public BookingEngine(Clock clock, NoShowPolicy policy, EventLog events) {
+    public BookingEngine(Clock clock, NoShowPolicy policy, EventLog events, PickupReminders reminders) {
         this.clock = clock;
         this.policy = policy;
         this.events = events;
+        this.reminders = reminders;
     }
 
     public void sweep() {
-        begin();
+        Round round = begin();
+        reminders.issueDue(round.now);
     }
 
     public void reserve(long userId, long batchId) {
@@ -69,7 +72,7 @@ public class BookingEngine {
     private void apply(long userId, long batchId, boolean joinQueue) {
         Round round = begin();
         requireRole(userId, "STUDENT");
-        Batch batch = round.batches.get(batchId);
+        Batch batch = round.batch(batchId);
         if (batch == null) {
             throw new RuleViolation(404, "BATCH_NOT_FOUND", "找不到该批次。");
         }
@@ -114,7 +117,7 @@ public class BookingEngine {
         Round round = begin();
         Booking row = ownedBooking(userId, bookingId);
         if (CANCELLED.equals(row.status)) return;
-        Batch batch = round.batches.get(row.batchId);
+        Batch batch = round.batch(row.batchId);
         round.requireOpen(batch);
         String reason = switch (row.status) {
             case WAITING -> "已退出候补";
@@ -130,7 +133,7 @@ public class BookingEngine {
         Round round = begin();
         Booking row = ownedBooking(userId, bookingId);
         round.requireEligible(userId);
-        round.requireOpen(round.batches.get(row.batchId));
+        round.requireOpen(round.batch(row.batchId));
         if (row.fromWaitlist && RESERVED.equals(row.status)) return;
         // begin() already expired any offer whose deadline is at or before this instant.
         if (!OFFERED.equals(row.status)) {
@@ -152,7 +155,7 @@ public class BookingEngine {
         Booking row = em.createQuery("select b from Booking b where b.pickupCode = :code", Booking.class)
                 .setParameter("code", code).getResultList().stream().findFirst()
                 .orElseThrow(() -> new RuleViolation(404, "CODE_NOT_FOUND", "取餐码不存在。"));
-        Batch batch = round.batches.get(row.batchId);
+        Batch batch = round.batch(row.batchId);
         if (merchant.storeId == null || !merchant.storeId.equals(batch.storeId)) {
             throw new RuleViolation(403, "WRONG_STORE", "只能核销本店的预订。");
         }
@@ -225,7 +228,6 @@ public class BookingEngine {
     /** One consistent view of time and managed entities, local to this command. */
     private final class Round {
         private final Instant now;
-        private final Map<Long, Batch> batches = new LinkedHashMap<>();
         private final Map<Long, List<Booking>> byBatch = new HashMap<>();
         private final Map<Long, List<NoShow>> history = new HashMap<>();
         private final Map<Long, Decision> eligibility = new HashMap<>();
@@ -234,28 +236,41 @@ public class BookingEngine {
             this.now = now;
         }
 
+        Batch batch(long id) {
+            return em.find(Batch.class, id);
+        }
+
         void settle() {
-            for (Batch batch : em.createQuery("select b from Batch b order by b.id", Batch.class).getResultList()) {
-                batches.put(batch.id, batch);
-            }
+            // Fetch the batch in the same query, so batch(id) is served by the persistence context.
+            // Closed history and reservations not yet due do not enter this transaction.
+            var pending = em.createQuery("""
+                    select r,f from Booking r join Batch f on f.id=r.batchId
+                    where r.status in ('WAITING','OFFERED')
+                       or (r.status='RESERVED' and f.pickupEnd<=:now)
+                    order by f.pickupEnd,r.id
+                    """, Object[].class).setParameter("now",now).getResultList();
+            if (pending.isEmpty()) return;
             List<Booking> overdue = new ArrayList<>();
-            // Queue numbers are immutable, including after withdrawal or confirmation.
-            for (Booking row : em.createQuery(
-                    "select b from Booking b order by b.batchId, b.queueNo, b.id", Booking.class).getResultList()) {
-                byBatch.computeIfAbsent(row.batchId, key -> new ArrayList<>()).add(row);
-                Instant end = batches.get(row.batchId).pickupEnd;
-                if (NO_SHOW.equals(row.status)) addMiss(row, end);
-                if (RESERVED.equals(row.status) && !now.isBefore(end)) overdue.add(row);
+            List<Booking> queues = new ArrayList<>();
+            for (Object[] pair : pending) {
+                Booking row = (Booking) pair[0];
+                Batch batch = (Batch) pair[1];
+                if (RESERVED.equals(row.status)) {
+                    if (now.isBefore(batch.pickupEnd)) continue;
+                    overdue.add(row);
+                } else {
+                    queues.add(row);
+                }
+                history.computeIfAbsent(row.studentId, ignored -> new ArrayList<>());
             }
+            loadHistory(history.keySet());
 
             // Settle in deadline order, even after downtime. An old queue position must
             // not revive if a complete cooldown elapsed before the next sweep.
-            overdue.sort(Comparator.comparing((Booking b) -> batches.get(b.batchId).pickupEnd)
-                    .thenComparing(b -> b.id));
             Map<Long, Instant> interruptedUntil = new HashMap<>();
             for (Booking row : overdue) {
-                Instant end = batches.get(row.batchId).pickupEnd;
-                addMiss(row, end);
+                Instant end = batch(row.batchId).pickupEnd;
+                history.get(row.studentId).add(new NoShow(row.id.toString(), end));
                 Decision atEnd = policy.evaluate(history.get(row.studentId), end);
                 String text = "取餐时段已结束，未按时领取。";
                 if (atEnd.canBook()) {
@@ -269,35 +284,46 @@ public class BookingEngine {
             }
 
             // No eligibility is cached until all stores' missed pickups have been recorded.
-            for (Batch batch : batches.values()) {
-                for (Booking row : rows(batch.id)) {
-                    if (!WAITING.equals(row.status) && !OFFERED.equals(row.status)) continue;
-                    Instant interruption = interruptedUntil.get(row.studentId);
-                    String reason;
-                    if (!decision(row.studentId).canBook()
-                            || (interruption != null && row.createdAt.isBefore(interruption))) {
-                        reason = "未取餐冷却限制";
-                    } else if (!now.isBefore(batch.closeAt)) {
-                        reason = "预订已截止";
-                    } else if (OFFERED.equals(row.status) && !now.isBefore(row.offerUntil)) {
-                        reason = "递补确认超时";
-                    } else {
-                        continue;
-                    }
-                    transition(row, EXPIRED, reason, "候补资格已失效，原因是" + reason + "。");
+            var released = new LinkedHashSet<Long>();
+            for (Booking row : queues) {
+                Batch batch = batch(row.batchId);
+                Instant interruption = interruptedUntil.get(row.studentId);
+                String reason;
+                if (!decision(row.studentId).canBook()
+                        || (interruption != null && row.createdAt.isBefore(interruption))) {
+                    reason = "未取餐冷却限制";
+                } else if (!now.isBefore(batch.closeAt)) {
+                    reason = "预订已截止";
+                } else if (OFFERED.equals(row.status) && !now.isBefore(row.offerUntil)) {
+                    reason = "递补确认超时";
+                } else {
+                    continue;
                 }
-                allocate(batch);
+                if (OFFERED.equals(row.status) && now.isBefore(batch.closeAt)) released.add(batch.id);
+                transition(row, EXPIRED, reason, "候补资格已失效，原因是" + reason + "。");
+            }
+            // A waiting entry never holds stock. Only a released offer (or an explicit
+            // cancellation in cancel()) can create a free place on an open batch.
+            for (long id : released) allocate(batch(id));
+        }
+
+        private void loadHistory(Set<Long> ids) {
+            if (ids.isEmpty()) return;
+            // Do not truncate to 30 days. A past cooldown changes which later misses count.
+            for (Object[] r : em.createQuery("""
+                    select b.studentId,b.id,f.pickupEnd from Booking b join Batch f on f.id=b.batchId
+                    where b.status='NO_SHOW' and b.studentId in :ids
+                    """,Object[].class).setParameter("ids",ids).getResultList()) {
+                history.get((Long)r[0]).add(new NoShow(r[1].toString(), (Instant)r[2]));
             }
         }
 
-        private void addMiss(Booking row, Instant end) {
-            history.computeIfAbsent(row.studentId, id -> new ArrayList<>())
-                    .add(new NoShow(row.id.toString(), end));
-        }
-
         private Decision decision(long userId) {
-            return eligibility.computeIfAbsent(userId,
-                    id -> policy.evaluate(history.getOrDefault(id, List.of()), now));
+            if (!history.containsKey(userId)) {
+                history.put(userId, new ArrayList<>());
+                loadHistory(Set.of(userId));
+            }
+            return eligibility.computeIfAbsent(userId, id -> policy.evaluate(history.get(id), now));
         }
 
         void requireEligible(long userId) {
@@ -316,7 +342,9 @@ public class BookingEngine {
         }
 
         List<Booking> rows(long batchId) {
-            return byBatch.getOrDefault(batchId, List.of());
+            return byBatch.computeIfAbsent(batchId, id -> em.createQuery("""
+                    select b from Booking b where b.batchId=:id order by b.queueNo,b.id
+                    """, Booking.class).setParameter("id", id).getResultList());
         }
 
         int remaining(Batch batch) {
@@ -352,7 +380,7 @@ public class BookingEngine {
         }
 
         void log(Booking row, String detail) {
-            events.record(row, row.status, "【" + batches.get(row.batchId).title + "】" + detail, now);
+            events.record(row, row.status, "【" + batch(row.batchId).title + "】" + detail, now);
         }
     }
 }

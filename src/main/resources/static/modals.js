@@ -1,5 +1,7 @@
 import {icon,esc,types,roleLabel,accounts,pic,money,ms,local,md,hm,stamp,today,slot,hint,empty,label,btn,link,title,metrics,rate,s,now,batch,active,own,role,home,states,price,block,policy,gallery} from "./helpers.js";
 
+import {phase,phaseNames} from "./tasks.js";
+
 const shell=(heading,body,photo="")=>`${photo}<div class="dialog-body"><h2 id="dialogTitle">${esc(heading)}</h2><button class="x" aria-label="关闭" data-action="close">${icon("close",21)}</button>${body}</div>`;
 function login(register=false){
  const fields=`${register?'<label>昵称<input name="name" maxlength="24" required autocomplete="nickname" placeholder="你的昵称"></label>':""}
@@ -15,7 +17,7 @@ function info(){
  return shell("预订与取餐指南",`<div class="guide">
  <h3>01　预订当日余餐</h3><p>每个批次限订一份。下单前请阅读餐品和过敏原说明。无法到店时，请在截单前取消预订。</p>
  <h3>02　售罄可以候补</h3><p>如果有人取消，系统按排队顺序分配空位。收到邀请后，请在 5 分钟内且在截单前确认，过期名额将顺延给下一位。</p>
- <h3>03　按时付款取餐</h3><p>在取餐时段到达指定门店，打开「我的预订」出示取餐码，付款后由店员核销。</p>
+ <h3>03　按时付款取餐</h3><p>取餐开始后可在站内收到提醒。请按订单时间到店，在「我的预订」出示取餐码，付款后由店员核销。即使未读消息，取餐截止时间也不变。</p>
  <h3>04　留意履约记录</h3><p>跨店滚动 ${windowDays} 天内，累计 ${limit} 笔预订未按时领取，将从第 ${limit} 笔取餐截止起暂停预订和候补 ${cooldownDays} 天。原有候补资格释放，已确认订单仍可领取。取消和未确认候补不计入，冷却期间不续罚，期满后重新计次。</p></div>${btn("知道了","close","solid full")}`);
 }
 function details(b){
@@ -33,6 +35,10 @@ function details(b){
 function receipt(b){
  const o=own(b);
  if(!o)return shell("申请已提交",btn("查看我的预订","mine","solid full"));
+ const status=phase(o,b);
+ if(!["WAITING","RESERVED","READY"].includes(status)){
+   return shell(phaseNames[status],`<p>${esc(b.title)} · ${esc(b.storeName)}</p>${btn("查看订单","order","solid full",o.id)}`);
+ }
  const waiting=o.status==="WAITING";
  return shell(waiting?"已加入候补":"预订成功",`<p>${esc(b.title)} · ${esc(b.storeName)}</p><div class="ticket">${waiting?`<span>当前排位</span><strong>第 ${esc(o.position)} 位</strong><p>请关注消息，收到资格后及时确认。</p>`:`<span>取餐码</span><strong>${esc(o.pickupCode)}</strong><p>${slot(b,now())} · ${esc(b.location)}</p>`}</div><div class="row end">${btn("继续浏览","close","ghost")}${btn("我的预订","mine","solid")}</div>`);
 }

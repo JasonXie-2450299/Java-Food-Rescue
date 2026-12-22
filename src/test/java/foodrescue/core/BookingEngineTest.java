@@ -83,6 +83,58 @@ class BookingEngineTest {
     }
 
     @Test
+    void sweepAndReserveDoNotHydrateUnrelatedHistory() {
+        tx.executeWithoutResult(status -> {
+            for (int i=0;i<100;i++) {
+                Batch past=new BatchForm("旧批次","bread","面包","小麦",100,200,1,
+                        T.minusSeconds(900),T.minusSeconds(600),T.minusSeconds(300))
+                        .toEntity(north,T.minusSeconds(1200));
+                em.persist(past);
+                Booking old=new Booking();
+                old.studentId=a;
+                old.batchId=past.id;
+                old.status="CANCELLED";
+                old.createdAt=old.updatedAt=T.minusSeconds(1100);
+                em.persist(old);
+            }
+        });
+        long fresh=standardBatch(north);
+        var stats=em.getEntityManagerFactory().unwrap(org.hibernate.SessionFactory.class).getStatistics();
+        boolean enabled=stats.isStatisticsEnabled();
+        stats.setStatisticsEnabled(true);
+        stats.clear();
+        try {
+            engine.sweep();
+            assertEquals(0,stats.getEntityStatistics(Batch.class.getName()).getLoadCount());
+            assertEquals(0,stats.getEntityStatistics(Booking.class.getName()).getLoadCount());
+            engine.reserve(a,fresh);
+            assertEquals(1,stats.getEntityStatistics(Batch.class.getName()).getLoadCount());
+            assertEquals(0,stats.getEntityStatistics(Booking.class.getName()).getLoadCount());
+        } finally {
+            stats.setStatisticsEnabled(enabled);
+        }
+    }
+
+    @Test
+    void aDelayedSweepCannotReviveAQueueAfterAnEntireCooldown() {
+        reserveEndingAt(north,T.minus(Duration.ofDays(20)));
+        reserveEndingAt(south,T.minus(Duration.ofDays(10)));
+        reserveEndingAt(north,T);
+        clock.now=T.minusSeconds(120);
+        Instant later=T.plus(Duration.ofDays(10));
+        long future=batch(south,later,later.plusSeconds(60),later.plusSeconds(900));
+        engine.reserve(b,future);
+        engine.waitlist(a,future);
+        engine.waitlist(c,future);
+        clock.now=T.plus(Duration.ofDays(8));
+        engine.sweep();
+        assertEquals("EXPIRED",row(a,future).status);
+        engine.cancel(b,row(b,future).id);
+        assertEquals("OFFERED",row(c,future).status);
+        engine.reserve(a,batch(north,later,later.plusSeconds(60),later.plusSeconds(900)));
+    }
+
+    @Test
     void twentyConcurrentStudentsCompeteForOneBox() throws Exception {
         int count = 20;
         List<Long> students = new ArrayList<>();

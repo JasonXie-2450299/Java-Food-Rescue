@@ -4,7 +4,10 @@ import jakarta.persistence.*;
 import java.time.Instant;
 
 @Entity
-@Table(name="food_batches", indexes=@Index(name="idx_store_close", columnList="store_id,close_at"))
+@Table(name="food_batches", indexes={
+    @Index(name="idx_store_close", columnList="store_id,close_at"),
+    @Index(name="idx_batch_close", columnList="close_at"),
+    @Index(name="idx_pickup_end", columnList="pickup_end")})
 public class Batch {
     @Id @GeneratedValue(strategy=GenerationType.IDENTITY) public Long id;
     @Column(nullable=false) public Long storeId;

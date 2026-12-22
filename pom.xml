@@ -10,7 +10,7 @@
   </parent>
   <groupId>edu.foodrescue</groupId>
   <artifactId>foodrescue</artifactId>
-  <version>1.0.0</version>
+  <version>1.1.0</version>
   <name>FoodRescue</name>
   <properties>
     <java.version>17</java.version>
