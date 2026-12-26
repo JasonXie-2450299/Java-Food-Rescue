@@ -1,11 +1,11 @@
-import {icon,esc,types,roleLabel,accounts,pic,money,ms,local,md,hm,stamp,today,slot,hint,empty,label,btn,link,title,metrics,rate,s,now,batch,active,own,role,home,states,price,block,policy,gallery} from "./helpers.js";
+import {icon,esc,types,roleLabel,accounts,pic,money,ms,local,md,hm,stamp,today,slot,hint,empty,label,btn,link,title,metrics,rate,s,now,batch,active,own,role,home,states,price,block,policy,gallery,allergenPicker} from "./helpers.js";
 
 import {agenda,currentOrders,messageRow,phase,phaseNames} from "./tasks.js";
 
 function toolbar(){
  const {demo,user,notifications}=s.data,unread=notifications.filter(n=>!n.read).length;
  const pages=role()==="MERCHANT"?[["shop","批次管理"],["publish","发布余餐"],["redeem","取餐核销"]]:role()==="ADMIN"?[["admin","运营看板"],["audit","事件记录"]]:[["market","今日余餐"],["mine","我的预订"]];
- const nav=pages.map(([key,text])=>`<a href="#${key}" ${s.page===key?'aria-current="page"':""}>${text}</a>`).join("")+`<button data-action="rules">取餐指南</button>`;
+ const nav=pages.map(([key,text])=>`<a href="#${key}" ${s.page===key||(s.page==="edit"&&key==="shop")?'aria-current="page"':""}>${text}</a>`).join("")+`<button data-action="rules">取餐指南</button>`;
  const time=demo?`<button class="clock" data-action="clock" title="演示时钟" aria-label="演示时钟">${icon("clock",16)}<span>演示</span><time data-clock>${hm(now())}</time></button>`:"";
  const fast=demo?`<button class="switch" data-action="switch" title="切换演示账号" aria-label="切换演示账号">${icon("switch",17)}<span>${user?"切换角色":"体验账号"}</span></button>`:"";
  const bell=role()==="STUDENT"?`<a href="#messages" aria-label="消息通知" class="bell${unread?" unread":""}">${icon("bell",21)}</a>`:"";
@@ -83,31 +83,41 @@ function messages(){
 }
 function shop(){
  const list=s.data.batches,tot=k=>list.reduce((a,b)=>a+b[k],0);
+ const published=list.reduce((a,b)=>a+(b.withdrawnAt?b.pickedUp:b.capacity),0);
  const rank=b=>b.withdrawnAt||ms(b.pickupEnd)<=now()?2:ms(b.closeAt)<=now()?1:0;
  const visible=list.filter(b=>!b.hidden&&(s.shopAll||rank(b)<2))
   .sort((x,y)=>rank(x)-rank(y)||(rank(x)<2?ms(x.closeAt)-ms(y.closeAt):ms(y.pickupEnd)-ms(x.pickupEnd)));
  return title(s.data.user.storeName||"批次管理","查看本店余餐与取餐进度",link(icon("scan")+"核销取餐","redeem","ghost")+link(icon("plus")+"发布余餐","publish","solid"))+
- metrics([["累计发布",tot("capacity"),"份"],["待核销",tot("reserved"),"份"],["候补中",tot("waiting"),"人"],["已领取",tot("pickedUp"),"份"]])+
- `<div class="tabs gap">${btn("进行中","shopOpen",!s.shopAll?"chosen":"")}${btn("全部批次","shopAll",s.shopAll?"chosen":"")}</div>`+
- (visible.length?visible.map(b=>`<article class="line-card shop-card"><img class="thumb" src="${pic(b.category)}" alt="">
- <div class="line-info"><div class="row">${b.withdrawnAt?label("已下架"):ms(b.pickupEnd)<=now()?label("已结束"):ms(b.closeAt)<=now()?label("已截单","orange"):label("开放预订","green")}<span class="muted">¥${money(b.priceCents)} · 共 ${b.capacity} 份</span></div><h3><button data-action="detail" data-id="${b.id}">${esc(b.title)} ${icon("arrow",15)}</button></h3><p class="sub">截止 ${stamp(b.closeAt)}</p><p class="sub">取餐 ${slot(b,now())}</p><div class="row gap-top">${rank(b)<2?btn("下架","withdraw","ghost compact withdraw",b.id):btn("删除","remove","ghost compact remove",b.id)}</div></div>
+ metrics([["累计发布",published,"份"],["待核销",tot("reserved"),"份"],["候补中",tot("waiting"),"人"],["已领取",tot("pickedUp"),"份"]])+
+ `<div class="tabs gap">${btn("全部批次","shopAll",s.shopAll?"chosen":"")}${btn("进行中","shopOpen",!s.shopAll?"chosen":"")}</div>`+
+ (visible.length?visible.map(b=>`<article class="line-card shop-card ${ms(b.pickupEnd)<=now()?"ended":b.withdrawnAt?"withdrawn":ms(b.closeAt)<=now()?"closed":"open"}"><img class="thumb" src="${pic(b.category)}" alt="">
+ <div class="line-info"><div class="row">${ms(b.pickupEnd)<=now()?label("已结束"):b.withdrawnAt?label("已下架","amber"):ms(b.closeAt)<=now()?label("已截单","blue"):label("开放预订","green")}<span class="muted">¥${money(b.priceCents)} · 共 ${b.capacity} 份</span></div><h3><button data-action="detail" data-id="${b.id}">${esc(b.title)} ${icon("arrow",15)}</button></h3><p class="sub">截止 ${stamp(b.closeAt)}</p><p class="sub">取餐 ${slot(b,now())}</p><div class="row gap-top">${rank(b)===0||(b.withdrawnAt&&ms(b.pickupEnd)>now())?btn("编辑","edit","ghost compact",b.id):""}${rank(b)<2?btn("下架","withdraw","ghost compact withdraw",b.id):btn("删除","remove","ghost compact remove",b.id)}</div></div>
  <div class="numbers">${[["可订",b.available],["候补",b.waiting],["待确认",b.offered],["已订",b.reserved],["领取",b.pickedUp],["未取",b.noShow]].map(([k,v])=>`<div><b>${v}</b>${k}</div>`).join("")}</div>
  </article>`).join(""):empty("暂无批次","发布后即可接受学生预订。",link("发布余餐","publish","solid")));
 }
-function publish(){
- const field=(name,label,offset)=>`<label>${label}<input name="${name}" required type="datetime-local" value="${local(now()+offset*60000)}"></label>`;
- return title("发布余餐",s.data.user.storeName+" · 所有时间均为北京时间")+
- `<form id="publish" class="panel publish form">
- <h2>餐品信息</h2><label>批次名称<input name="title" required maxlength="50" placeholder="例如 晚间面包盲盒"></label>
- <fieldset><legend>餐品分类</legend>${gallery()}</fieldset>
- <label>餐品介绍<textarea name="description" required maxlength="300" rows="3" placeholder="介绍品类、份量和取餐注意事项"></textarea></label>
- <label>过敏原说明<input name="allergens" required maxlength="150" placeholder="请据实填写可能含有的过敏原"></label>
+function batchForm(b){
+ const relist=!!b?.withdrawnAt;
+ const locked=!!b&&!relist&&b.reserved+b.offered+b.waiting+b.pickedUp>0,off=locked?"disabled":"";
+ const value=v=>b?`value="${esc(v)}"`:"";
+ const field=(name,label,offset)=>`<label>${label}<input name="${name}" required type="datetime-local" value="${local(b?b[name]:now()+offset*60000)}" ${off}></label>`;
+ return `<div class="head-row">`+(b?`<button type="button" class="btn back-arrow" data-action="back" title="返回批次列表" aria-label="返回批次列表"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 18l-6-6 6-6"/></svg></button>`:"")+title(relist?"编辑并重新上架":b?"编辑批次":"发布余餐",s.data.user.storeName + " · 所有时间均为北京时间")+`</div>`+
+ `<form id="${relist?"relist":b?"edit":"publish"}" class="panel publish form">
+ ${locked?hint("已有学生预订或候补，只能修改餐品介绍或增加份数。"):""}
+ <h2>餐品信息</h2><label>批次名称<input name="title" required maxlength="50" placeholder="例如 晚间面包盲盒" ${value(b?.title)} ${off}></label>
+ <fieldset><legend>餐品分类</legend>${gallery(b?.category,locked)}</fieldset>
+ <label>餐品介绍<textarea name="description" required maxlength="300" rows="3" placeholder="介绍品类、份量和取餐注意事项">${b?esc(b.description):""}</textarea></label>
+ ${allergenPicker(b?.allergens,locked)}
  <h2>数量与价格</h2>
- <div class="columns"><label>发布份数<input type="number" name="capacity" min="1" max="300" required placeholder="1–300"></label><label>原价（元）<input type="number" name="original" min=".01" step=".01" max="10000" required></label>
- <label>余餐价（元）<input type="number" name="price" min=".01" step=".01" max="10000" required></label></div>
+ <div class="columns"><label>发布份数<input type="number" name="capacity" min="${locked?b.capacity:1}" max="300" required placeholder="1–300" ${value(b&&(relist?Math.max(1,b.capacity-b.pickedUp):b.capacity))}></label><label>原价（元）<input type="number" name="original" min=".01" step=".01" max="10000" required ${value(b&&b.originalPriceCents/100)} ${off}></label>
+ <label>余餐价（元）<input type="number" name="price" min=".01" step=".01" max="10000" required ${value(b&&b.priceCents/100)} ${off}></label></div>
  <h2>预订与取餐时间</h2>
  <div class="columns">${field("closeAt","预订截止",20)}${field("pickupStart","开始取餐",30)}${field("pickupEnd","结束取餐",60)}</div>
- <div class="row end">${link("返回批次","shop","ghost")}<button class="btn solid">确认发布</button></div></form>`;
+ <div class="row end">${b?btn("返回批次","back","ghost"):link("返回批次","shop","ghost")}<button class="btn solid">${relist?"确认上架":b?"保存修改":"确认发布"}</button></div></form>`;
+}
+function publish(){return batchForm()}
+function edit(){
+ const b=batch(s.editId);
+ return b&&!b.hidden&&ms(b.withdrawnAt?b.pickupEnd:b.closeAt)>now()?batchForm(b):empty("该批次无法编辑","只有开放预订或取餐时段未结束的下架批次可以编辑。",link("返回批次","shop","solid"));
 }
 function redeem(){
  return title("取餐核销",s.data.user.storeName)+`<div class="panel redeem"><div class="seal">${icon("scan",32)}</div><h2>核对到店取餐码</h2><p>核对学生订单并收到餐费后，再确认核销。</p><form class="form" id="redeem"><input aria-label="8 位取餐码" name="pickupCode" autocomplete="off" inputmode="numeric" placeholder="8 位取餐码" required pattern="[0-9]{8}" minlength="8" maxlength="8"><button class="btn solid">确认已收款并核销</button></form><div id="redeem-result" aria-live="polite"></div></div>`;
@@ -127,6 +137,6 @@ function audit(){
  const list=s.eventFilter?s.data.events.filter(e=>e.type===s.eventFilter):s.data.events;
  return title("事件记录","按事件类型筛选预订与履约记录",`<label class="sort">${icon("sort",16)}<select id="eventFilter" aria-label="事件类型"><option value="">全部类型</option>${Array.from(new Set(s.data.events.map(e=>e.type))).map(k=>`<option ${k===s.eventFilter?"selected":""}>${esc(k)}</option>`).join("")}</select>${icon("down",16)}</label>`)+`<div class="panel">${eventRows(list)}</div>`;
 }
-const views={market,mine,messages,shop,publish,redeem,admin,audit};
+const views={market,mine,messages,shop,publish,edit,redeem,admin,audit};
 
 export {toolbar,views,choices};

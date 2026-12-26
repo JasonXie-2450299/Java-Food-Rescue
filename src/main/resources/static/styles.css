@@ -98,7 +98,7 @@ footer button:hover{text-decoration:underline}
 .ghost:hover{background:#f2f6f0}
 .ghost.withdraw{color:#d97706;border-color:#d97706;background:#fef3c7}
 .ghost.withdraw:hover{color:#fff;background:#d97706}
-.ghost.remove{color:#e11d48;border-color:#e11d48}
+.ghost.remove{color:#e11d48;border-color:#e11d48;background:#fee2e2}
 .ghost.remove:hover{color:#fff;background:#e11d48}
 .btn.pop{transition:transform .15s,box-shadow .15s}
 .btn.pop:hover{transform:translateY(-2px);box-shadow:0 6px 14px #18392133}
@@ -125,3 +125,8 @@ body.busy{cursor:wait}
 @media(max-width:383px){.brand{font-size:17px}.brand img{width:26px;height:26px}.tools{gap:6px}.clock svg{display:none}.hero h1{font-size:22px}.hero img{right:-10%}.hero p:not(.date){font-size:11px}nav{gap:18px}.sort{padding:0 8px}.search input{font-size:12px}.sort select{max-width:160px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 @media(max-width:560px){.hero-text{width:100%}.hero .tagline{display:block}.hero p:not(.date){max-width:none;width:60%}.categories{width:100%;justify-content:space-between;gap:3px}.tabs.categories button{padding:7px clamp(5px,1.9vw,10px)}}
+.head-row{display:flex;align-items:center;gap:14px;margin:8px 0 22px max(0px,calc((100% - 900px) / 2 - 56px))}
+.head-row:not(:has(.back-arrow)){margin-left:max(0px,calc((100% - 900px) / 2))}
+.head-row .page-head{margin:0}
+.btn.back-arrow{color:#165940;background:#fff;border-color:#165940;width:42px;height:42px;padding:0;align-items:center}
+.btn.back-arrow:hover{color:#fff;background:#165940}

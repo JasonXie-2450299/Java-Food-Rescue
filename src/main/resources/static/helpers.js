@@ -45,7 +45,7 @@ const metrics=data=>`<div class="metrics">${data.map(([key,value,unit])=>`<div><
 const rate=(part,total)=>total?Math.round(1000*part/total)/10+"%":"—";
 const actions=items=>items.map(([text,key,style,id])=>btn(text,key,style,id)).join("");
 
-const s={data:null,page:"market",sync:0,q:"",category:"all",fast:false,order:"default",history:false,eventFilter:"",shopAll:false};
+const s={data:null,page:"market",sync:0,q:"",category:"all",fast:false,order:"default",history:false,eventFilter:"",shopAll:true};
 const now=()=>ms(s.data.now)+Date.now()-s.sync;
 const batch=id=>s.byId.get(Number(id));
 const active=o=>["WAITING","RESERVED","OFFERED"].includes(o.status);
@@ -64,8 +64,27 @@ function policy(){
    : `<strong>本轮已有 ${e.countedNoShows} 次未取餐</strong>${windowDays} 天内累计 ${limit} 次将暂停申请 ${cooldownDays} 天。无法到店时，请在截单前取消。`;
  return hint(text+btn("查看计入的订单 "+icon("arrow",14),"evidence","evidence-link"),"warning");
 }
-function gallery(){
- return `<div class="cards">${Object.entries(types).map(([k,v],index)=>`<label><input type="radio" name="category" value="${k}" ${index===0?"checked":""} required><span><img alt="" src="${pic(k)}">${v}</span></label>`).join("")}</div>`;
+const allergenList=[["小麦","🌾","含麸质谷物（小麦）"],["牛奶","🥛"],["鸡蛋","🥚"],["花生","🥜"],["坚果","🌰"],["大豆","🫘"],["鱼","🐟"],["甲壳类","🦐","甲壳类（虾蟹）"],["芝麻","🥯"]];
+const noAllergen="无已知过敏原";
+function readAllergens(text=""){
+ const clean=text.trim();
+ if(!clean||clean===noAllergen)return {picked:clean?[noAllergen]:[],other:""};
+ if(clean.includes("可能"))return {picked:[],other:clean};
+ const alias={乳制品:"牛奶",含麸质谷物:"小麦"},picked=[],rest=[];
+ for(const part of clean.replace(/^含/,"").replace(/。$/,"").split(/[、，,和及]/).map(v=>v.trim()).filter(Boolean)){
+  const name=alias[part]||part;
+  (allergenList.some(a=>a[0]===name)?picked:rest).push(name);
+ }
+ return {picked,other:rest.join("、")};
+}
+function allergenPicker(text,disabled){
+ const {picked,other}=readAllergens(text),off=disabled?"disabled":"";
+ const tick=(value,emoji,name)=>`<label><input type="checkbox" name="allergen" value="${value}" ${(value==="其他"?other:picked.includes(value))?"checked":""} ${off}><span>${emoji} ${name}</span></label>`;
+ return `<fieldset class="allergens"><legend>过敏原（可多选）</legend><div class="ticks">${allergenList.map(([v,e,n])=>tick(v,e,n||v)).join("")}${tick("其他","✏️","其他")}${tick(noAllergen,"✅",noAllergen)}</div>
+ <input name="allergenOther" maxlength="150" aria-label="其他过敏原" placeholder="请填写其他过敏原" value="${esc(other)}" ${other?"":"hidden"} ${disabled||!other?"disabled":""}></fieldset>`;
+}
+function gallery(selected="bread",disabled=false){
+ return `<div class="cards">${Object.entries(types).map(([k,v],index)=>`<label><input type="radio" name="category" value="${k}" ${k===selected?"checked":""} ${disabled?"disabled":""} required><span><img alt="" src="${pic(k)}">${v}</span></label>`).join("")}</div>`;
 }
 
-export {icon,esc,types,roleLabel,accounts,pic,money,ms,local,md,hm,stamp,exact,today,slot,hint,empty,label,btn,link,title,metrics,rate,s,now,batch,active,own,role,home,states,price,block,policy,gallery};
+export {icon,esc,types,roleLabel,accounts,pic,money,ms,local,md,hm,stamp,exact,today,slot,hint,empty,label,btn,link,title,metrics,rate,s,now,batch,active,own,role,home,states,price,block,policy,gallery,allergenPicker,noAllergen};

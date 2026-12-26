@@ -134,7 +134,7 @@ public class Dashboard {
                 int capacity=0, taken=0, via=0, absent=0;
                 for (Batch b:rows) if (b.storeId.equals(store.id)) {
                     Count c=counts.get(b.id);
-                    capacity+=b.capacity; taken+=c.picked; via+=c.fromWaitlist; absent+=c.noShow;
+                    capacity+=b.withdrawnAt==null?b.capacity:c.picked; taken+=c.picked; via+=c.fromWaitlist; absent+=c.noShow;
                 }
                 total+=capacity; pickedUp+=taken; converted+=via; missed+=absent;
                 perStore.add(new StoreStats(store.name,capacity,taken,via,absent));

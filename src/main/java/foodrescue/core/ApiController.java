@@ -100,6 +100,19 @@ public class ApiController {
         return OK;
     }
 
+    @RequireRole("MERCHANT")
+    @PostMapping("/batches/{id}/edit")
+    public Map<String,Boolean> edit(@PathVariable long id, @Valid @RequestBody BatchForm form) {
+        engine.edit(actor().id,id,form);
+        return OK;
+    }
+
+    @RequireRole("MERCHANT")
+    @PostMapping("/batches/{id}/relist")
+    public Map<String,Long> relist(@PathVariable long id, @Valid @RequestBody BatchForm form) {
+        return Map.of("id",engine.relist(actor().id,id,form));
+    }
+
     @RequireRole("STUDENT")
     @PostMapping("/batches/{id}/reserve")
     public Map<String,Boolean> reserve(@PathVariable long id) {
