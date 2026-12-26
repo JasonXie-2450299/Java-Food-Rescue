@@ -526,6 +526,24 @@ class BookingEngineTest {
         tx.executeWithoutResult(status -> assertEquals(100_000 - 3 * 690 + 345, em.find(Account.class, a).balanceCents));
     }
 
+    @Test
+    void finishedBatchesCanBeSoldAgainAndStayAsRecords() {
+        long batchId = standardBatch(north);
+        engine.reserve(a, batchId);
+        BatchForm form = new BatchForm("面包", "bread", "说明", "含小麦", 690, 1800, 3,
+                T.plusSeconds(7200), T.plusSeconds(7800), T.plusSeconds(9000));
+        reject(409, "CANNOT_RELIST", () -> engine.relist(baker, batchId, form));
+
+        clock.now = T.plusSeconds(3600);
+        long first = engine.relist(baker, batchId, form);
+        long second = engine.relist(baker, batchId, form);
+        assertNotEquals(first, second);
+        tx.executeWithoutResult(status -> {
+            assertNull(em.find(Batch.class, batchId).hiddenAt);
+            assertNull(em.find(Batch.class, batchId).relistedAt);
+        });
+    }
+
     private long store(String name) {
         Store store = new Store();
         store.name = name;

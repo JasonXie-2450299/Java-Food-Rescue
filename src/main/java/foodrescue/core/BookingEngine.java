@@ -259,14 +259,17 @@ public class BookingEngine {
         if (merchant.storeId == null || !merchant.storeId.equals(old.storeId)) {
             throw new RuleViolation(403, "WRONG_STORE", "只能重新上架本店的批次。");
         }
-        if (old.withdrawnAt == null || old.hiddenAt != null || old.relistedAt != null || !round.now.isBefore(old.pickupEnd)) {
+        boolean ended = !round.now.isBefore(old.pickupEnd);
+        if (old.hiddenAt != null || (!ended && (old.withdrawnAt == null || old.relistedAt != null))) {
             throw conflict("CANNOT_RELIST", "该批次无法重新上架，请刷新列表。");
         }
         Batch next = form.toEntity(old.storeId, round.now);
         em.persist(next);
-        old.relistedAt = round.now;
-        if (round.rows(batchId).stream().noneMatch(row -> PICKED_UP.equals(row.status))) {
-            old.hiddenAt = round.now;
+        if (!ended) {
+            old.relistedAt = round.now;
+            if (round.rows(batchId).stream().noneMatch(row -> PICKED_UP.equals(row.status))) {
+                old.hiddenAt = round.now;
+            }
         }
         return next.id;
     }
