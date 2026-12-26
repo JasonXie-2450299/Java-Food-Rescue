@@ -82,12 +82,15 @@ function messages(){
    (notices.length?`<div class="panel inset">${notices.map(messageRow).join("")}</div>`:empty("暂无消息"));
 }
 function shop(){
- const list=s.data.batches,tot=k=>list.reduce((a,b)=>a+b[k],0), visible=s.shopAll?list:list.filter(b=>ms(b.pickupEnd)>now()&&!b.withdrawnAt);
+ const list=s.data.batches,tot=k=>list.reduce((a,b)=>a+b[k],0);
+ const rank=b=>b.withdrawnAt||ms(b.pickupEnd)<=now()?2:ms(b.closeAt)<=now()?1:0;
+ const visible=list.filter(b=>!b.hidden&&(s.shopAll||rank(b)<2))
+  .sort((x,y)=>rank(x)-rank(y)||(rank(x)<2?ms(x.closeAt)-ms(y.closeAt):ms(y.pickupEnd)-ms(x.pickupEnd)));
  return title(s.data.user.storeName||"批次管理","查看本店余餐与取餐进度",link(icon("scan")+"核销取餐","redeem","ghost")+link(icon("plus")+"发布余餐","publish","solid"))+
  metrics([["累计发布",tot("capacity"),"份"],["待核销",tot("reserved"),"份"],["候补中",tot("waiting"),"人"],["已领取",tot("pickedUp"),"份"]])+
  `<div class="tabs gap">${btn("进行中","shopOpen",!s.shopAll?"chosen":"")}${btn("全部批次","shopAll",s.shopAll?"chosen":"")}</div>`+
  (visible.length?visible.map(b=>`<article class="line-card shop-card"><img class="thumb" src="${pic(b.category)}" alt="">
- <div class="line-info"><div class="row">${b.withdrawnAt?label("已下架"):ms(b.pickupEnd)<=now()?label("已结束"):ms(b.closeAt)<=now()?label("已截单","orange"):label("开放预订","green")}<span class="muted">¥${money(b.priceCents)} · 共 ${b.capacity} 份</span></div><h3><button data-action="detail" data-id="${b.id}">${esc(b.title)} ${icon("arrow",15)}</button></h3><p class="sub">截止 ${stamp(b.closeAt)}</p><p class="sub">取餐 ${slot(b,now())}</p>${!b.withdrawnAt&&ms(b.pickupEnd)>now()?`<div class="row gap-top">${btn("下架","withdraw","ghost compact withdraw",b.id)}</div>`:""}</div>
+ <div class="line-info"><div class="row">${b.withdrawnAt?label("已下架"):ms(b.pickupEnd)<=now()?label("已结束"):ms(b.closeAt)<=now()?label("已截单","orange"):label("开放预订","green")}<span class="muted">¥${money(b.priceCents)} · 共 ${b.capacity} 份</span></div><h3><button data-action="detail" data-id="${b.id}">${esc(b.title)} ${icon("arrow",15)}</button></h3><p class="sub">截止 ${stamp(b.closeAt)}</p><p class="sub">取餐 ${slot(b,now())}</p><div class="row gap-top">${rank(b)<2?btn("下架","withdraw","ghost compact withdraw",b.id):btn("删除","remove","ghost compact remove",b.id)}</div></div>
  <div class="numbers">${[["可订",b.available],["候补",b.waiting],["待确认",b.offered],["已订",b.reserved],["领取",b.pickedUp],["未取",b.noShow]].map(([k,v])=>`<div><b>${v}</b>${k}</div>`).join("")}</div>
  </article>`).join(""):empty("暂无批次","发布后即可接受学生预订。",link("发布余餐","publish","solid")));
 }

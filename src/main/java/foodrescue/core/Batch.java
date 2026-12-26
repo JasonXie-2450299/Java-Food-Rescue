@@ -22,4 +22,5 @@ public class Batch {
     @Column(nullable=false) public Instant pickupStart;
     @Column(nullable=false) public Instant pickupEnd;
     public Instant withdrawnAt;
+    public Instant hiddenAt;
 }

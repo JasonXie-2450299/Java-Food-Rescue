@@ -232,11 +232,20 @@ const handlers={
      const b=batch(Number(id));
      if(!b||b.withdrawnAt||now()>=ms(b.pickupEnd))return null;
      const people=b.reserved+b.offered+b.waiting;
-     return M.shell("下架该批次？",`<p>${esc(b.title)}</p><p>${people?`将取消 ${people} 位学生的预订或候补并发送消息，不计入未取餐次数。`:"目前没有学生预订。"}下架后无法恢复。</p><div class="row end gap-top">${btn("保留","close","ghost pop")}${btn("确认下架","withdrawYes","solid danger pop bright",id)}</div>`);
+     return M.shell("下架该批次？",`<p>${esc(b.title)}</p><p>${people?`将取消 ${people} 位学生的预订或候补并发送消息，不计入未取餐次数。`:"目前没有学生预订。"}下架后无法恢复。</p><div class="row end gap-top">${btn("保留","close","ghost pop")}${btn("确认下架","withdrawYes","solid danger pop amber",id)}</div>`);
    };
    if(render())modal(render(),render);
  },
  withdrawYes(id){return post(`batches/${id}/withdraw`,{},()=>{show();toast("已下架")})},
+ remove(id){
+   const render=()=>{
+     const b=batch(Number(id));
+     if(!b||b.hidden)return null;
+     return M.shell("删除该批次？",`<p>${esc(b.title)}</p><p>删除后将从本店列表中移除，无法恢复。学生的订单记录和统计数据会保留。</p><div class="row end gap-top">${btn("保留","close","ghost pop")}${btn("确认删除","removeYes","solid danger pop bright",id)}</div>`);
+   };
+   if(render())modal(render(),render);
+ },
+ removeYes(id){return post(`batches/${id}/delete`,{},()=>{show();toast("已删除")})},
  read(){
   const ids=s.data.notifications.filter(n=>!n.read).map(n=>n.id);
   return post("notifications/read",{ids},()=>{show();toast("当前列表已标记为已读")});

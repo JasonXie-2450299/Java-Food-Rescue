@@ -370,6 +370,22 @@ class BookingEngineTest {
         tx.executeWithoutResult(status -> assertEquals(0, events("NO_SHOW")));
     }
 
+    @Test
+    void deletingHidesAFinishedBatchButKeepsItsOrders() {
+        long batchId = standardBatch(north);
+        engine.reserve(a, batchId);
+        reject(409, "BATCH_ACTIVE", () -> engine.hide(baker, batchId));
+
+        engine.withdraw(baker, batchId);
+        reject(403, "WRONG_STORE", () -> engine.hide(barista, batchId));
+        engine.hide(baker, batchId);
+
+        tx.executeWithoutResult(status -> {
+            assertNotNull(em.find(Batch.class, batchId).hiddenAt);
+            assertEquals("CANCELLED", row(a, batchId).status);
+        });
+    }
+
     private long store(String name) {
         Store store = new Store();
         store.name = name;

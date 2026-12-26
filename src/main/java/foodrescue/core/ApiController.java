@@ -93,6 +93,13 @@ public class ApiController {
         return OK;
     }
 
+    @RequireRole("MERCHANT")
+    @PostMapping("/batches/{id}/delete")
+    public Map<String,Boolean> delete(@PathVariable long id) {
+        engine.hide(actor().id,id);
+        return OK;
+    }
+
     @RequireRole("STUDENT")
     @PostMapping("/batches/{id}/reserve")
     public Map<String,Boolean> reserve(@PathVariable long id) {

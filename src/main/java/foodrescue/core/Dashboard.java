@@ -17,7 +17,7 @@ public class Dashboard {
     public record BatchView(Long id, Long storeId,String storeName,String location,String title,String category,
         String description,String allergens,int priceCents,int originalPriceCents,int capacity,Instant closeAt,
         Instant pickupStart,Instant pickupEnd,int available,int waiting,int offered,int reserved,int pickedUp,int noShow,
-        Instant withdrawnAt) {}
+        Instant withdrawnAt,boolean hidden) {}
     public record MyBooking(Long id,Long batchId,String status,Integer position,Instant offerUntil,String pickupCode,
                             String reason,Instant createdAt,boolean fromWaitlist) {}
     public record Message(Long id,String message,Instant createdAt,boolean read,Long bookingId,String type) {}
@@ -96,7 +96,7 @@ public class Dashboard {
             int available=b.withdrawnAt==null && now.isBefore(b.closeAt)?Math.max(0,b.capacity-c.offered-c.reserved-c.picked):0;
             cards.add(new BatchView(b.id,b.storeId,store.name,store.location,b.title,b.category,b.description,
                 b.allergens,b.priceCents,b.originalPriceCents,b.capacity,b.closeAt,b.pickupStart,b.pickupEnd,
-                available,c.waiting,c.offered,c.reserved,c.picked,c.noShow,b.withdrawnAt));
+                available,c.waiting,c.offered,c.reserved,c.picked,c.noShow,b.withdrawnAt,merchant && b.hiddenAt!=null));
         }
 
         List<MyBooking> mine=new ArrayList<>();
