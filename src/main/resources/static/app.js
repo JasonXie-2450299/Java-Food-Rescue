@@ -7,7 +7,7 @@ import {evidenceBody,phase} from "./tasks.js";
 const $=id=>document.getElementById(id);
 const dialog=$("dialog"),main=$("main");
 let requestedBatch=null,toastTimer,serial=0,writing=false,desired="",revision="",stale=false;
-let livePanel=null,liveMarkup="",nextBoundary=Infinity;
+let pendingRelist=null,livePanel=null,liveMarkup="",nextBoundary=Infinity;
 const modal=(html,renderAgain=null)=>{
  livePanel=renderAgain;
  liveMarkup=html;
@@ -230,6 +230,7 @@ const handlers={
  cancelYes(id){return post(`bookings/${id}/cancel`,{},()=>{show();toast("已取消，当前记录移入历史订单")})},
  edit(id){s.editId=Number(id);s.shopScroll=window.scrollY;route("edit")},
  back(){backToShop()},
+ relistYes(){return pendingRelist?.()},
  withdraw(id){
    const render=()=>{
      const b=batch(Number(id));
@@ -343,7 +344,13 @@ document.addEventListener("submit",async e=>{
   if(body.openAt&&ms(body.openAt)>=ms(body.closeAt))return problem("开始预订时间须早于预订截止时间。");
   if(body.priceCents>body.originalPriceCents)return problem("余餐价不能超过原价。");
   if(!(now()<ms(body.closeAt)&&ms(body.closeAt)<=ms(body.pickupStart)&&ms(body.pickupStart)<ms(body.pickupEnd)))return problem("请确认截止时间晚于当前时间，且不晚于开始取餐时间。取餐结束须晚于开始。");
-  return await post(old?`batches/${old.id}/${f.id}`:"batches",body,()=>{if(f.id==="edit"){backToShop();toast("修改已保存")}else{s.shopAll=true;route("shop");toast(old?"已重新上架":"发布成功，学生已可以预订")}});
+  const send=()=>post(old?`batches/${old.id}/${f.id}`:"batches",body,()=>{if(f.id==="edit"){backToShop();toast("修改已保存")}else{s.shopAll=true;route("shop");toast(old?"已重新上架":"发布成功，学生已可以预订")}});
+  const running=f.id==="relist"&&s.data.batches.find(b=>b.title===body.title&&!b.withdrawnAt&&ms(b.pickupEnd)>now());
+  if(running){
+   pendingRelist=send;
+   return modal(M.shell("同名餐品仍在进行中",`<p>${esc(running.title)} · 预订截止 ${stamp(running.closeAt)} · 取餐 ${slot(running,now())}</p><p>确定要再上架一份吗？</p><div class="row end gap-top">${btn("取消","close","ghost pop")}${btn("仍要上架","relistYes","solid pop")}</div>`));
+  }
+  return await send();
  }
  }catch(err){problem(err.message)}
 });
