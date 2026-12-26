@@ -96,6 +96,11 @@ footer button:hover{text-decoration:underline}
 .soft:hover{background:#d9eade}
 .ghost{background:#fff;border-color:#d4dfd5}
 .ghost:hover{background:#f2f6f0}
+.ghost.withdraw{color:#e11d48;border-color:#e11d48}
+.ghost.withdraw:hover{color:#fff;background:#e11d48}
+.btn.pop{transition:transform .15s,box-shadow .15s}
+.btn.pop:hover{transform:translateY(-2px);box-shadow:0 6px 14px #18392133}
+.btn.solid.danger.bright,.btn.solid.danger.bright:hover{background:#e11d48;color:#fff}
 .btn.link{padding:4px;font-size:14px}
 .btn.link:hover{text-decoration:underline}
 .btn.link.danger{color:var(--red);margin-top:22px}

@@ -346,6 +346,30 @@ class BookingEngineTest {
         assertEquals(0L, events("OFFERED"));
     }
 
+    @Test
+    void onlyTheOwningStoreCanWithdrawAndStudentsAreNotPenalised() {
+        long batchId = standardBatch(north);
+        engine.reserve(a, batchId);
+        engine.waitlist(b, batchId);
+        reject(403, "WRONG_STORE", () -> engine.withdraw(barista, batchId));
+
+        engine.withdraw(baker, batchId);
+        engine.withdraw(baker, batchId);
+
+        tx.executeWithoutResult(status -> {
+            assertNotNull(em.find(Batch.class, batchId).withdrawnAt);
+            assertEquals("CANCELLED", row(a, batchId).status);
+            assertEquals("CANCELLED", row(b, batchId).status);
+            assertEquals(2, events("CANCELLED"));
+            assertEquals(0, events("OFFERED"));
+        });
+        reject(409, "BATCH_WITHDRAWN", () -> engine.reserve(c, batchId));
+
+        clock.now = T.plusSeconds(4000);
+        engine.sweep();
+        tx.executeWithoutResult(status -> assertEquals(0, events("NO_SHOW")));
+    }
+
     private long store(String name) {
         Store store = new Store();
         store.name = name;

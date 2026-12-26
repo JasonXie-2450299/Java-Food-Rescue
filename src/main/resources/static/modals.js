@@ -21,7 +21,7 @@ function info(){
  <h3>04　留意履约记录</h3><p>跨店滚动 ${windowDays} 天内，累计 ${limit} 笔预订未按时领取，将从第 ${limit} 笔取餐截止起暂停预订和候补 ${cooldownDays} 天。原有候补资格释放，已确认订单仍可领取。取消和未确认候补不计入，冷却期间不续罚，期满后重新计次。</p></div>${btn("知道了","close","solid full")}`);
 }
 function details(b){
- const booked=own(b),student=!role()||role()==="STUDENT",closed=ms(b.closeAt)<=now();
+ const booked=own(b),student=!role()||role()==="STUDENT",closed=!!b.withdrawnAt||ms(b.closeAt)<=now();
  const ended=booked&&!active(booked);
  const action=ended?(s.page==="mine"?btn("关闭","close","soft"):btn("历史详情","past","soft",b.id)):booked?btn("查看我的预订","mine","solid"):!student||closed?btn("关闭","close","soft"):block()?btn("查看限制","mine","soft"):btn(b.available?"确认预订":"确认加入候补",b.available?"reserve":"waitlist","solid",b.id);
  return shell(b.title,`<p>${esc(b.storeName)} · ${types[b.category]||"余餐"}</p><p class="description">${esc(b.description)}</p>

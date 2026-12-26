@@ -16,7 +16,8 @@ public class Dashboard {
     public record UserView(Long id, String username, String name, String role, Long storeId, String storeName) {}
     public record BatchView(Long id, Long storeId,String storeName,String location,String title,String category,
         String description,String allergens,int priceCents,int originalPriceCents,int capacity,Instant closeAt,
-        Instant pickupStart,Instant pickupEnd,int available,int waiting,int offered,int reserved,int pickedUp,int noShow) {}
+        Instant pickupStart,Instant pickupEnd,int available,int waiting,int offered,int reserved,int pickedUp,int noShow,
+        Instant withdrawnAt) {}
     public record MyBooking(Long id,Long batchId,String status,Integer position,Instant offerUntil,String pickupCode,
                             String reason,Instant createdAt,boolean fromWaitlist) {}
     public record Message(Long id,String message,Instant createdAt,boolean read,Long bookingId,String type) {}
@@ -79,11 +80,11 @@ public class Dashboard {
         if (admin) rows=batches.findAllByOrderByIdAsc();
         else if (merchant) rows=batches.findByStoreIdOrderByIdAsc(user.storeId);
         else if (student) rows=em.createQuery("""
-                select b from Batch b where b.closeAt > :now or exists
+                select b from Batch b where (b.closeAt > :now and b.withdrawnAt is null) or exists
                 (select 1 from Booking r where r.batchId=b.id and r.studentId=:student)
                 order by b.id
                 """,Batch.class).setParameter("now",now).setParameter("student",userId).getResultList();
-        else rows=em.createQuery("select b from Batch b where b.closeAt > :now order by b.id",Batch.class)
+        else rows=em.createQuery("select b from Batch b where b.closeAt > :now and b.withdrawnAt is null order by b.id",Batch.class)
                 .setParameter("now",now).getResultList();
         Map<Long,Count> counts=countsFor(rows);
         List<BatchView> cards=new ArrayList<>();
@@ -92,10 +93,10 @@ public class Dashboard {
             ends.put(b.id,b.pickupEnd);
             Count c=counts.computeIfAbsent(b.id,ignored->new Count());
             Store store=stores.get(b.storeId);
-            int available=now.isBefore(b.closeAt)?Math.max(0,b.capacity-c.offered-c.reserved-c.picked):0;
+            int available=b.withdrawnAt==null && now.isBefore(b.closeAt)?Math.max(0,b.capacity-c.offered-c.reserved-c.picked):0;
             cards.add(new BatchView(b.id,b.storeId,store.name,store.location,b.title,b.category,b.description,
                 b.allergens,b.priceCents,b.originalPriceCents,b.capacity,b.closeAt,b.pickupStart,b.pickupEnd,
-                available,c.waiting,c.offered,c.reserved,c.picked,c.noShow));
+                available,c.waiting,c.offered,c.reserved,c.picked,c.noShow,b.withdrawnAt));
         }
 
         List<MyBooking> mine=new ArrayList<>();

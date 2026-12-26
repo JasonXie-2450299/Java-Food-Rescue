@@ -86,6 +86,13 @@ public class ApiController {
         return Map.of("id",batches.save(form.toEntity(actor().storeId,clock.instant())).id);
     }
 
+    @RequireRole("MERCHANT")
+    @PostMapping("/batches/{id}/withdraw")
+    public Map<String,Boolean> withdraw(@PathVariable long id) {
+        engine.withdraw(actor().id,id);
+        return OK;
+    }
+
     @RequireRole("STUDENT")
     @PostMapping("/batches/{id}/reserve")
     public Map<String,Boolean> reserve(@PathVariable long id) {

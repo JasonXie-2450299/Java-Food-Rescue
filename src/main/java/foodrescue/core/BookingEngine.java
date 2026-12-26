@@ -129,6 +129,29 @@ public class BookingEngine {
         round.allocate(batch);
     }
 
+    public void withdraw(long userId, long batchId) {
+        Round round = begin();
+        Account merchant = requireRole(userId, "MERCHANT");
+        Batch batch = round.batch(batchId);
+        if (batch == null) {
+            throw new RuleViolation(404, "BATCH_NOT_FOUND", "找不到该批次。");
+        }
+        if (merchant.storeId == null || !merchant.storeId.equals(batch.storeId)) {
+            throw new RuleViolation(403, "WRONG_STORE", "只能下架本店的批次。");
+        }
+        if (batch.withdrawnAt != null) return;
+        if (!round.now.isBefore(batch.pickupEnd)) {
+            throw conflict("BATCH_ENDED", "取餐时段已结束，无需下架。");
+        }
+        batch.withdrawnAt = round.now;
+        for (Booking row : round.rows(batchId)) {
+            if (active(row)) {
+                round.transition(row, CANCELLED, "商家已下架",
+                        "商家已下架该餐品，你的预订或候补已取消，不计入未取餐次数。");
+            }
+        }
+    }
+
     public void confirm(long userId, long bookingId) {
         Round round = begin();
         Booking row = ownedBooking(userId, bookingId);
@@ -336,6 +359,9 @@ public class BookingEngine {
         }
 
         void requireOpen(Batch batch) {
+            if (batch.withdrawnAt != null) {
+                throw conflict("BATCH_WITHDRAWN", "商家已下架该批次。");
+            }
             if (!now.isBefore(batch.closeAt)) {
                 throw conflict("BATCH_CLOSED", "已过预订截止时间。");
             }
@@ -348,7 +374,7 @@ public class BookingEngine {
         }
 
         int remaining(Batch batch) {
-            if (!now.isBefore(batch.closeAt)) return 0;
+            if (batch.withdrawnAt != null || !now.isBefore(batch.closeAt)) return 0;
             int free = batch.capacity;
             for (Booking row : rows(batch.id)) {
                 if (OFFERED.equals(row.status) || RESERVED.equals(row.status) || PICKED_UP.equals(row.status)) {
