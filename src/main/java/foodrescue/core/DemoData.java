@@ -101,7 +101,7 @@ public class DemoData implements ApplicationRunner {
     public void refreshIfSoldOutOfTime() {
         if (!enabled) return;
         em.find(Gate.class,1L,LockModeType.PESSIMISTIC_WRITE);
-        if (em.createQuery("select count(b) from Batch b where b.closeAt > :now", Long.class)
+        if (em.createQuery("select count(b) from Batch b where b.closeAt > :now and (b.openAt is null or b.openAt <= :now)", Long.class)
                 .setParameter("now",clock.instant()).getSingleResult()==0) seed(true);
     }
 

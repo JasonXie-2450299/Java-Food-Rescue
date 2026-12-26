@@ -1,4 +1,4 @@
-import {icon,esc,types,roleLabel,accounts,pic,money,ms,local,md,hm,stamp,today,slot,hint,empty,label,btn,link,title,metrics,rate,s,now,batch,active,own,role,home,states,price,block,policy,gallery} from "./helpers.js";
+import {icon,esc,types,roleLabel,accounts,pic,money,ms,local,md,hm,stamp,today,slot,hint,empty,label,btn,link,title,metrics,rate,s,now,batch,active,own,role,home,states,price,block,policy,gallery,noAllergen} from "./helpers.js";
 
 import {toolbar,views,choices} from "./views.js";
 import * as M from "./modals.js";
@@ -61,7 +61,7 @@ function scheduleBoundary(at){
   if(t>at&&t<nextBoundary)nextBoundary=t;
  };
  for(const b of s.data.batches){
-  check(b.closeAt);check(b.pickupStart);check(b.pickupEnd);
+  check(b.openAt);check(b.closeAt);check(b.pickupStart);check(b.pickupEnd);
  }
  for(const o of s.data.bookings)if(o.offerUntil)check(o.offerUntil);
  if(block())check(s.data.eligibility.resumeAt);
@@ -82,9 +82,9 @@ function show(){
 function route(key,scroll=true){
  close();
  if(!s.data)return;
- const pages={STUDENT:["market","mine","messages"],MERCHANT:["shop","publish","redeem"],ADMIN:["admin","audit"]};
+ const pages={STUDENT:["market","mine","messages"],MERCHANT:["shop","publish","edit","redeem"],ADMIN:["admin","audit"]};
  const loginNeeded=!role()&&["mine","messages"].includes(key);
- s.page=(pages[role()]||["market"]).includes(key)?key:home();
+ s.page=(pages[role()]||["market"]).includes(key)&&(key!=="edit"||s.editId)?key:home();
  history.replaceState(null,"","#"+s.page);
  show();if(scroll)window.scrollTo(0,0);
  if(loginNeeded){desired=key;modal(M.login())}
@@ -108,11 +108,11 @@ function version(data){
  const {now:clock,csrfToken,...rest}=data;
  const at=ms(clock);
  return JSON.stringify(rest)+local(clock).slice(0,10)+data.batches.map(b=>
-   at<ms(b.closeAt)?"0":at<ms(b.pickupStart)?"1":at<ms(b.pickupEnd)?"2":"3").join("");
+   b.openAt&&at<ms(b.openAt)?"u":at<ms(b.closeAt)?"0":at<ms(b.pickupStart)?"1":at<ms(b.pickupEnd)?"2":"3").join("");
 }
 function renderChanges(){
  redraw();
- if(!["publish","redeem"].includes(s.page)){
+ if(!["publish","edit","redeem"].includes(s.page)){
    const focused=document.activeElement;
    const selection=focused&&focused===$("search")?[focused.selectionStart,focused.selectionEnd]:null;
    const scroll=document.querySelector(".categories")?.scrollLeft;
@@ -133,7 +133,7 @@ async function refresh(force=false){
  s.mine=new Map(data.bookings.map(o=>[o.batchId,o]));
  scheduleBoundary(ms(data.now));
  if(session){
-   Object.assign(s,{history:false,shopAll:false,eventFilter:"",q:"",category:"all",fast:false,order:"default"});
+   Object.assign(s,{history:false,shopAll:true,eventFilter:"",q:"",category:"all",fast:false,order:"default"});
    if(!force){desired="";requestedBatch=null}
    route(home());
    return;
@@ -227,15 +227,40 @@ const handlers={
    if(render())modal(render(),render);
  },
  cancelYes(id){return post(`bookings/${id}/cancel`,{},()=>{show();toast("已取消，当前记录移入历史订单")})},
+ edit(id){s.editId=Number(id);s.shopScroll=window.scrollY;route("edit")},
+ back(){backToShop()},
+ withdraw(id){
+   const render=()=>{
+     const b=batch(Number(id));
+     if(!b||b.withdrawnAt||now()>=ms(b.pickupEnd))return null;
+     const people=b.reserved+b.offered+b.waiting;
+     return M.shell("下架该批次？",`<p>${esc(b.title)}</p><p>${people?`将取消 ${people} 位学生的预订或候补并发送消息，不计入未取餐次数。`:"目前没有学生预订。"}下架后无法恢复。</p><div class="row end gap-top">${btn("保留","close","ghost pop")}${btn("确认下架","withdrawYes","solid danger pop amber",id)}</div>`);
+   };
+   if(render())modal(render(),render);
+ },
+ withdrawYes(id){return post(`batches/${id}/withdraw`,{},()=>{show();toast("已下架")})},
+ remove(id){
+   const render=()=>{
+     const b=batch(Number(id));
+     if(!b||b.hidden)return null;
+     return M.shell("删除该批次？",`<p>${esc(b.title)}</p><p>删除后将从本店列表中移除，无法恢复。学生的订单记录和统计数据会保留。</p><div class="row end gap-top">${btn("保留","close","ghost pop")}${btn("确认删除","removeYes","solid danger pop bright",id)}</div>`);
+   };
+   if(render())modal(render(),render);
+ },
+ removeYes(id){return post(`batches/${id}/delete`,{},()=>{show();toast("已删除")})},
  read(){
   const ids=s.data.notifications.filter(n=>!n.read).map(n=>n.id);
   return post("notifications/read",{ids},()=>{show();toast("当前列表已标记为已读")});
  },
  clock(){modal(M.clock())},
- advance(value){return post("demo/advance",{minutes:Number(value)},()=>{if(["publish","redeem"].includes(s.page)){redraw();tick()}else show();modal(M.clock())})},
+ advance(value){return post("demo/advance",{minutes:Number(value)},()=>{if(["publish","edit","redeem"].includes(s.page)){redraw();tick()}else show();modal(M.clock())})},
  reset(){modal(M.shell("确定重置演示环境？",`<p>此操作会清空所有用户的预订并重置示例数据和时间，保留注册账号。现有预订无法恢复。</p><div class="row end gap-top">${btn("取消","close","ghost")}${btn("确认清除全部预订","resetYes","solid danger")}</div>`))},
  resetYes(){return post("demo/reset",{},()=>{route(home());toast("示例环境已重置")})}
 };
+function backToShop(){
+ route("shop",false);
+ window.scrollTo({top:s.shopScroll,behavior:"instant"});
+}
 function request(id,path){
  if(!role()){desired="market";requestedBatch=id;return modal(M.login())}
  return post(`batches/${id}/${path}`,{},()=>{
@@ -266,6 +291,12 @@ function clearResult(){
 }
 document.addEventListener("input",e=>{if(e.target.name==="pickupCode")clearResult();if(e.target.id==="search"){s.q=e.target.value;list()}});
 document.addEventListener("change",e=>{
+ if(e.target.name==="allergen"){
+  const ticks=[...e.target.form.querySelectorAll("[name=allergen]")];
+  if(e.target.checked)for(const t of ticks)if(t!==e.target&&(t.value===noAllergen)!==(e.target.value===noAllergen))t.checked=false;
+  const other=e.target.form.elements.allergenOther,open=ticks.some(t=>t.value==="其他"&&t.checked);
+  other.hidden=other.disabled=!open;other.required=open;
+ }
  if(e.target.id==="sort"){s.order=e.target.value;list()}
  if(e.target.id==="available"){s.fast=e.target.checked;list()}
  if(e.target.id==="eventFilter"){s.eventFilter=e.target.value;show()}
@@ -274,7 +305,7 @@ document.addEventListener("submit",async e=>{
  e.preventDefault();if(writing)return;
  const f=e.target,data=Object.fromEntries(new FormData(f));
  for(const k in data)if(k!=="password")data[k]=data[k].trim();
- if(Object.values(data).some(x=>!x))return problem("请填写完整信息，不可只输入空格。");
+ if(Object.entries(data).some(([k,x])=>!x&&k!=="openAt"))return problem("请填写完整信息，不可只输入空格。");
  try{
  if(["login","register"].includes(f.id))return await post(f.id,data,loginDone);
  if(f.id==="advance")return await handlers.advance(data.minutes);
@@ -287,13 +318,28 @@ document.addEventListener("submit",async e=>{
      document.querySelector("[name=pickupCode]").focus();
    });
  }
- if(f.id==="publish"){
-  const {title,category,description,allergens}=data;
-  const body={title,category,description,allergens,capacity:Number(data.capacity),priceCents:Math.round(Number(data.price)*100),originalPriceCents:Math.round(Number(data.original)*100)};
-  for(const field of ["closeAt","pickupStart","pickupEnd"])body[field]=new Date(data[field]+":00+08:00").toISOString();
+ if(["publish","edit","relist"].includes(f.id)){
+  const old=f.id==="publish"?null:batch(s.editId);
+  if(f.id!=="publish"&&!old)return problem("该批次已无法编辑，请返回批次列表。");
+  const body={};
+  for(const field of ["title","category","description"])body[field]=data[field]??old[field];
+  const ticks=[...f.querySelectorAll("[name=allergen]")];
+  if(ticks[0].disabled)body.allergens=old.allergens;
+  else{
+   const picked=ticks.filter(t=>t.checked).map(t=>t.value);
+   if(!picked.length)return problem("请勾选过敏原；如没有，请选择「无已知过敏原」。");
+   body.allergens=picked.filter(v=>v!=="其他").concat(picked.includes("其他")?[data.allergenOther]:[]).join("、");
+   if(body.allergens.length>150)return problem("过敏原说明过长，请精简。");
+  }
+  body.capacity=Number(data.capacity);
+  body.priceCents=data.price===undefined?old.priceCents:Math.round(Number(data.price)*100);
+  body.originalPriceCents=data.original===undefined?old.originalPriceCents:Math.round(Number(data.original)*100);
+  for(const field of ["closeAt","pickupStart","pickupEnd"])body[field]=old&&(data[field]===undefined||data[field]===local(old[field]))?old[field]:new Date(data[field]+":00+08:00").toISOString();
+  body.openAt=data.openAt===undefined?old.openAt:!data.openAt?null:old?.openAt&&data.openAt===local(old.openAt)?old.openAt:new Date(data.openAt+":00+08:00").toISOString();
+  if(body.openAt&&ms(body.openAt)>=ms(body.closeAt))return problem("开始预订时间须早于预订截止时间。");
   if(body.priceCents>body.originalPriceCents)return problem("余餐价不能超过原价。");
   if(!(now()<ms(body.closeAt)&&ms(body.closeAt)<=ms(body.pickupStart)&&ms(body.pickupStart)<ms(body.pickupEnd)))return problem("请确认截止时间晚于当前时间，且不晚于开始取餐时间。取餐结束须晚于开始。");
-  return await post("batches",body,()=>{s.shopAll=false;route("shop");toast("发布成功，学生已可以预订")});
+  return await post(old?`batches/${old.id}/${f.id}`:"batches",body,()=>{if(f.id==="edit"){backToShop();toast("修改已保存")}else{s.shopAll=true;route("shop");toast(old?"已重新上架":"发布成功，学生已可以预订")}});
  }
  }catch(err){problem(err.message)}
 });

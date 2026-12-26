@@ -76,6 +76,9 @@ public class BookingEngine {
         if (batch == null) {
             throw new RuleViolation(404, "BATCH_NOT_FOUND", "找不到该批次。");
         }
+        if (batch.withdrawnAt == null && batch.openAt != null && round.now.isBefore(batch.openAt)) {
+            throw conflict("BATCH_NOT_OPEN", "该批次尚未开始预订。");
+        }
         round.requireEligible(userId);
         round.requireOpen(batch);
         List<Booking> rows = round.rows(batchId);
@@ -127,6 +130,106 @@ public class BookingEngine {
         };
         round.transition(row, CANCELLED, reason, reason + "。");
         round.allocate(batch);
+    }
+
+    public void withdraw(long userId, long batchId) {
+        Round round = begin();
+        Account merchant = requireRole(userId, "MERCHANT");
+        Batch batch = round.batch(batchId);
+        if (batch == null) {
+            throw new RuleViolation(404, "BATCH_NOT_FOUND", "找不到该批次。");
+        }
+        if (merchant.storeId == null || !merchant.storeId.equals(batch.storeId)) {
+            throw new RuleViolation(403, "WRONG_STORE", "只能下架本店的批次。");
+        }
+        if (batch.withdrawnAt != null) return;
+        if (!round.now.isBefore(batch.pickupEnd)) {
+            throw conflict("BATCH_ENDED", "取餐时段已结束，无需下架。");
+        }
+        batch.withdrawnAt = round.now;
+        for (Booking row : round.rows(batchId)) {
+            if (active(row)) {
+                round.transition(row, CANCELLED, "商家已下架",
+                        "商家已下架该餐品，你的预订或候补已取消，不计入未取餐次数。");
+            }
+        }
+    }
+
+    public void hide(long userId, long batchId) {
+        Round round = begin();
+        Account merchant = requireRole(userId, "MERCHANT");
+        Batch batch = round.batch(batchId);
+        if (batch == null) {
+            throw new RuleViolation(404, "BATCH_NOT_FOUND", "找不到该批次。");
+        }
+        if (merchant.storeId == null || !merchant.storeId.equals(batch.storeId)) {
+            throw new RuleViolation(403, "WRONG_STORE", "只能删除本店的批次。");
+        }
+        if (batch.hiddenAt != null) return;
+        if (batch.withdrawnAt == null && round.now.isBefore(batch.pickupEnd)) {
+            throw conflict("BATCH_ACTIVE", "该批次仍在进行中，请先下架。");
+        }
+        batch.hiddenAt = round.now;
+    }
+
+    public void edit(long userId, long batchId, BatchForm form) {
+        Round round = begin();
+        Account merchant = requireRole(userId, "MERCHANT");
+        Batch batch = round.batch(batchId);
+        if (batch == null) {
+            throw new RuleViolation(404, "BATCH_NOT_FOUND", "找不到该批次。");
+        }
+        if (merchant.storeId == null || !merchant.storeId.equals(batch.storeId)) {
+            throw new RuleViolation(403, "WRONG_STORE", "只能编辑本店的批次。");
+        }
+        round.requireOpen(batch);
+        Batch next = form.toEntity(batch.storeId, round.now);
+        boolean claimed = round.rows(batchId).stream()
+                .anyMatch(row -> active(row) || PICKED_UP.equals(row.status));
+        if (claimed) {
+            boolean changesTerms = !batch.title.equals(next.title) || !batch.category.equals(next.category)
+                    || !batch.allergens.equals(next.allergens) || batch.priceCents != next.priceCents
+                    || batch.originalPriceCents != next.originalPriceCents || !batch.closeAt.equals(next.closeAt)
+                    || !batch.pickupStart.equals(next.pickupStart) || !batch.pickupEnd.equals(next.pickupEnd)
+                    || !java.util.Objects.equals(batch.openAt, next.openAt);
+            if (changesTerms || next.capacity < batch.capacity) {
+                throw conflict("FIELDS_LOCKED", "已有学生预订或候补，只能修改介绍或增加份数。请返回后重新编辑。");
+            }
+        }
+        batch.title = next.title;
+        batch.category = next.category;
+        batch.description = next.description;
+        batch.allergens = next.allergens;
+        batch.priceCents = next.priceCents;
+        batch.originalPriceCents = next.originalPriceCents;
+        batch.capacity = next.capacity;
+        batch.openAt = next.openAt;
+        batch.closeAt = next.closeAt;
+        batch.pickupStart = next.pickupStart;
+        batch.pickupEnd = next.pickupEnd;
+        round.allocate(batch);
+    }
+
+    public long relist(long userId, long batchId, BatchForm form) {
+        Round round = begin();
+        Account merchant = requireRole(userId, "MERCHANT");
+        Batch old = round.batch(batchId);
+        if (old == null) {
+            throw new RuleViolation(404, "BATCH_NOT_FOUND", "找不到该批次。");
+        }
+        if (merchant.storeId == null || !merchant.storeId.equals(old.storeId)) {
+            throw new RuleViolation(403, "WRONG_STORE", "只能重新上架本店的批次。");
+        }
+        if (old.withdrawnAt == null || old.hiddenAt != null || old.relistedAt != null || !round.now.isBefore(old.pickupEnd)) {
+            throw conflict("CANNOT_RELIST", "该批次无法重新上架，请刷新列表。");
+        }
+        Batch next = form.toEntity(old.storeId, round.now);
+        em.persist(next);
+        old.relistedAt = round.now;
+        if (round.rows(batchId).stream().noneMatch(row -> PICKED_UP.equals(row.status))) {
+            old.hiddenAt = round.now;
+        }
+        return next.id;
     }
 
     public void confirm(long userId, long bookingId) {
@@ -336,6 +439,9 @@ public class BookingEngine {
         }
 
         void requireOpen(Batch batch) {
+            if (batch.withdrawnAt != null) {
+                throw conflict("BATCH_WITHDRAWN", "商家已下架该批次。");
+            }
             if (!now.isBefore(batch.closeAt)) {
                 throw conflict("BATCH_CLOSED", "已过预订截止时间。");
             }
@@ -348,7 +454,7 @@ public class BookingEngine {
         }
 
         int remaining(Batch batch) {
-            if (!now.isBefore(batch.closeAt)) return 0;
+            if (batch.withdrawnAt != null || !now.isBefore(batch.closeAt)) return 0;
             int free = batch.capacity;
             for (Booking row : rows(batch.id)) {
                 if (OFFERED.equals(row.status) || RESERVED.equals(row.status) || PICKED_UP.equals(row.status)) {

@@ -86,6 +86,33 @@ public class ApiController {
         return Map.of("id",batches.save(form.toEntity(actor().storeId,clock.instant())).id);
     }
 
+    @RequireRole("MERCHANT")
+    @PostMapping("/batches/{id}/withdraw")
+    public Map<String,Boolean> withdraw(@PathVariable long id) {
+        engine.withdraw(actor().id,id);
+        return OK;
+    }
+
+    @RequireRole("MERCHANT")
+    @PostMapping("/batches/{id}/delete")
+    public Map<String,Boolean> delete(@PathVariable long id) {
+        engine.hide(actor().id,id);
+        return OK;
+    }
+
+    @RequireRole("MERCHANT")
+    @PostMapping("/batches/{id}/edit")
+    public Map<String,Boolean> edit(@PathVariable long id, @Valid @RequestBody BatchForm form) {
+        engine.edit(actor().id,id,form);
+        return OK;
+    }
+
+    @RequireRole("MERCHANT")
+    @PostMapping("/batches/{id}/relist")
+    public Map<String,Long> relist(@PathVariable long id, @Valid @RequestBody BatchForm form) {
+        return Map.of("id",engine.relist(actor().id,id,form));
+    }
+
     @RequireRole("STUDENT")
     @PostMapping("/batches/{id}/reserve")
     public Map<String,Boolean> reserve(@PathVariable long id) {

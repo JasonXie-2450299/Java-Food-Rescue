@@ -21,7 +21,7 @@ function info(){
  <h3>04　留意履约记录</h3><p>跨店滚动 ${windowDays} 天内，累计 ${limit} 笔预订未按时领取，将从第 ${limit} 笔取餐截止起暂停预订和候补 ${cooldownDays} 天。原有候补资格释放，已确认订单仍可领取。取消和未确认候补不计入，冷却期间不续罚，期满后重新计次。</p></div>${btn("知道了","close","solid full")}`);
 }
 function details(b){
- const booked=own(b),student=!role()||role()==="STUDENT",closed=ms(b.closeAt)<=now();
+ const booked=own(b),student=!role()||role()==="STUDENT",closed=!!b.withdrawnAt||ms(b.closeAt)<=now();
  const ended=booked&&!active(booked);
  const action=ended?(s.page==="mine"?btn("关闭","close","soft"):btn("历史详情","past","soft",b.id)):booked?btn("查看我的预订","mine","solid"):!student||closed?btn("关闭","close","soft"):block()?btn("查看限制","mine","soft"):btn(b.available?"确认预订":"确认加入候补",b.available?"reserve":"waitlist","solid",b.id);
  return shell(b.title,`<p>${esc(b.storeName)} · ${types[b.category]||"余餐"}</p><p class="description">${esc(b.description)}</p>
@@ -29,7 +29,7 @@ function details(b){
  <p>${icon("clock")}<span>取餐时间</span><b>${slot(b,now())}</b></p>
  <p>${icon("bag")}<span>预订截止</span><b>${stamp(b.closeAt)}</b></p>
  <p>${icon("info")}<span>过敏原</span><b>${esc(b.allergens)}</b></p></div>
- ${student?(ended?hint(`该批次已结束参与，不能再次预订或候补。<br>订单 #${booked.id} · ${states[booked.status]}${booked.reason?" · "+esc(booked.reason):""}`):block()?policy():hint(booked?`当前状态 · ${states[booked.status]}`:closed?"该批次已截止预订。":b.available?`剩余 ${b.available} 份。到店付款，预订后请按时取餐。`:`当前有 ${b.waiting} 人候补。获得资格后须在 5 分钟内且在截单前确认。`)):""}
+ ${student?(ended?hint(`该批次已结束参与，不能再次预订或候补。<br>订单 #${booked.id} · ${states[booked.status]}${booked.reason?" · "+esc(booked.reason):""}`):block()?policy():hint(booked?`当前状态 · ${states[booked.status]}`:closed?"该批次已截止预订。":b.available?`剩余 ${b.available} 份。到店付款，预订后请按时取餐。`:`已售完，暂时无法直接预订。当前有 ${b.waiting} 人候补。获得资格后须在 5 分钟内且在截单前确认。`)):""}
  <div class="dialog-actions">${price(b)}${action}</div>`, `<img class="cover" src="${pic(b.category)}" alt="">`);
 }
 function receipt(b){
@@ -40,7 +40,7 @@ function receipt(b){
    return shell(phaseNames[status],`<p>${esc(b.title)} · ${esc(b.storeName)}</p>${btn("查看订单","order","solid full",o.id)}`);
  }
  const waiting=o.status==="WAITING";
- return shell(waiting?"已加入候补":"预订成功",`<p>${esc(b.title)} · ${esc(b.storeName)}</p><div class="ticket">${waiting?`<span>当前排位</span><strong>第 ${esc(o.position)} 位</strong><p>请关注消息，收到资格后及时确认。</p>`:`<span>取餐码</span><strong>${esc(o.pickupCode)}</strong><p>${slot(b,now())} · ${esc(b.location)}</p>`}</div><div class="row end">${btn("继续浏览","close","ghost")}${btn("我的预订","mine","solid")}</div>`);
+ return shell(waiting?"已加入候补":"预订成功",`<p>${esc(b.title)} · ${esc(b.storeName)}</p><div class="ticket">${waiting?`<span>当前排位</span><strong>第 ${esc(o.position)} 位</strong><p>请关注消息，收到资格后及时确认。</p>`:`<span>取餐码</span><strong>${esc(o.pickupCode)}</strong><p>${slot(b,now())} · ${esc(b.location)}</p>`}</div><div class="row end gap-top">${btn("继续浏览","close","ghost")}${btn("我的预订","mine","solid")}</div>`);
 }
 function profile(){
  const u=s.data.user;
