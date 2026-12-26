@@ -38,6 +38,8 @@ public class BookingEngine {
     private static final String WAITING = "WAITING", OFFERED = "OFFERED", RESERVED = "RESERVED",
             PICKED_UP = "PICKED_UP", CANCELLED = "CANCELLED", EXPIRED = "EXPIRED", NO_SHOW = "NO_SHOW";
     private static final Duration OFFER_DURATION = Duration.ofMinutes(5);
+    private static final Duration CANCEL_MARGIN = Duration.ofMinutes(15);
+    private static final String WITHDRAWN_REASON = "商家已下架";
     private static final int MAX_TOPUP_CENTS = 50_000, MAX_BALANCE_CENTS = 200_000;
     private static final DateTimeFormatter LOCAL_TIME = DateTimeFormatter
             .ofPattern("yyyy-MM-dd HH:mm:ss").withZone(ZoneId.of("Asia/Shanghai"));
@@ -149,7 +151,11 @@ public class BookingEngine {
         Booking row = ownedBooking(userId, bookingId);
         if (CANCELLED.equals(row.status)) return;
         Batch batch = round.batch(row.batchId);
-        round.requireOpen(batch);
+        if (!RESERVED.equals(row.status)) {
+            round.requireOpen(batch);
+        } else if (!round.now.isBefore(cancelUntil(batch))) {
+            throw conflict("CANCEL_CLOSED", "已超过可取消时间，请按时领取。");
+        }
         String reason = switch (row.status) {
             case WAITING -> "已退出候补";
             case OFFERED -> "已放弃递补资格";
@@ -158,6 +164,11 @@ public class BookingEngine {
         };
         round.transition(row, CANCELLED, reason, reason + "。");
         round.allocate(batch);
+    }
+
+    static Instant cancelUntil(Batch batch) {
+        Instant late = batch.pickupEnd.minus(CANCEL_MARGIN);
+        return late.isAfter(batch.closeAt) ? late : batch.closeAt;
     }
 
     public void withdraw(long userId, long batchId) {
@@ -177,7 +188,7 @@ public class BookingEngine {
         batch.withdrawnAt = round.now;
         for (Booking row : round.rows(batchId)) {
             if (active(row)) {
-                round.transition(row, CANCELLED, "商家已下架",
+                round.transition(row, CANCELLED, WITHDRAWN_REASON,
                         "商家已下架该餐品，你的预订或候补已取消，不计入未取餐次数。");
             }
         }
@@ -408,7 +419,7 @@ public class BookingEngine {
                 Decision atEnd = policy.evaluate(history.get(row.studentId), end);
                 String text = "取餐时段已结束，未按时领取。";
                 if (atEnd.canBook()) {
-                    text += "本轮累计未取餐 " + atEnd.countedNoShows() + " 次，请在预订截止前及时取消。";
+                    text += "本轮累计未取餐 " + atEnd.countedNoShows() + " 次，无法到店时请提前取消。";
                 } else {
                     Instant resume = atEnd.resumeAt().orElseThrow();
                     interruptedUntil.put(row.studentId, resume);
@@ -535,18 +546,29 @@ public class BookingEngine {
         }
 
         void transition(Booking row, String status, String reason, String detail) {
+            int refund = 0;
             if (CANCELLED.equals(status) && row.paidCents != null && row.refundedCents == null) {
-                Account student = em.find(Account.class, row.studentId);
-                em.refresh(student);
-                row.refundedCents = row.paidCents;
-                record(student, row.id, "REFUND", batch(row.batchId).title, row.refundedCents);
-                detail += "款项已退回钱包。";
+                Batch batch = batch(row.batchId);
+                int percent = WITHDRAWN_REASON.equals(reason) || now.isBefore(batch.closeAt) ? 100
+                        : now.isBefore(batch.pickupStart) ? 50 : 0;
+                row.refundedCents = row.paidCents * percent / 100;
+                if (row.refundedCents > 0) {
+                    Account student = em.find(Account.class, row.studentId);
+                    em.refresh(student);
+                    record(student, row.id, "REFUND", batch.title, row.refundedCents);
+                    refund = row.refundedCents;
+                } else {
+                    detail += "取餐已开始，本次不退款，不计入未取餐次数。";
+                }
             }
             row.status = status;
             row.updatedAt = now;
             row.reason = reason;
             if (!OFFERED.equals(status)) row.offerUntil = null;
             log(row, detail);
+            if (refund > 0) {
+                events.record(row, "REFUND", "【%s】退款 ¥%.2f 已到账钱包。".formatted(batch(row.batchId).title, refund / 100.0), now);
+            }
         }
 
         void log(Booking row, String detail) {

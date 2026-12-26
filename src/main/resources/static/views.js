@@ -1,7 +1,14 @@
-import {icon,esc,types,roleLabel,accounts,pic,money,ms,local,md,hm,stamp,today,slot,hint,empty,label,btn,link,title,metrics,rate,s,now,batch,active,own,role,home,states,price,block,policy,gallery,allergenPicker} from "./helpers.js";
+import {icon,esc,types,roleLabel,accounts,pic,money,ms,local,md,hm,stamp,today,slot,hint,empty,label,btn,link,title,metrics,rate,s,now,batch,active,own,refundRate,role,home,states,price,block,policy,gallery,allergenPicker} from "./helpers.js";
 
 import {agenda,currentOrders,messageRow,phase,phaseNames} from "./tasks.js";
 
+function quotaChip(){
+ const {canBook,countedNoShows,resumeAt}=s.data.eligibility,{limit,cooldownDays}=s.data.policy;
+ const left=Math.max(0,limit-countedNoShows);
+ const text=canBook?`可失约 <b class="dots">${"●".repeat(left)}${"○".repeat(limit-left)}</b>`:`暂停至 ${md(ms(resumeAt))}`;
+ const tip=canBook?`再失约 ${left} 次将暂停预订 ${cooldownDays} 天`:`预订暂停至 ${stamp(resumeAt)}`;
+ return `<button class="clock quota${!canBook?" stopped":left===1?" warn":""}" data-action="rules" title="${tip}" aria-label="${tip}">${text}</button>`;
+}
 function toolbar(){
  const {demo,user,notifications}=s.data,unread=notifications.filter(n=>!n.read).length;
  const pages=role()==="MERCHANT"?[["shop","批次管理"],["publish","发布余餐"],["redeem","取餐核销"]]:role()==="ADMIN"?[["admin","运营看板"],["audit","事件记录"]]:[["market","今日余餐"],["mine","我的预订"]];
@@ -10,8 +17,9 @@ function toolbar(){
  const fast=demo?`<button class="switch" data-action="switch" title="切换演示账号" aria-label="切换演示账号">${icon("switch",17)}<span>${user?"切换角色":"体验账号"}</span></button>`:"";
  const bell=role()==="STUDENT"?`<a href="#messages" aria-label="消息通知" class="bell${unread?" unread":""}">${icon("bell",21)}</a>`:"";
  const purse=role()==="STUDENT"?`<button class="clock wallet" data-action="wallet" title="钱包" aria-label="钱包">${icon("bag",16)}<span>钱包</span><b>¥${money(user.balanceCents)}</b></button>`:"";
+ const quota=role()==="STUDENT"?quotaChip():"";
  const profile=user?`${bell}<button class="profile" data-action="profile"><span class="avatar">${esc(Array.from(user.name)[0])}</span><span class="name">${esc(user.name)}</span>${icon("down",15)}</button>`:btn('登录<span class="optional"> / 注册</span>',"login","solid compact");
- return {nav,tools:time+purse+fast+profile};
+ return {nav,tools:time+quota+purse+fast+profile};
 }
 const upcoming=b=>!!b.openAt&&ms(b.openAt)>now();
 function boxCard(b){
@@ -58,9 +66,9 @@ function bookingRow(o){
  offered?`<div class="countdown">请在 <b data-until="${ms(o.offerUntil)}">--:--</b> 内确认</div>`:
  o.status==="WAITING"?`<strong class="position">当前排在第 ${esc(o.position)} 位</strong>`:
  o.reason?`<p class="muted">${esc(o.reason)}</p>`:"";
- const cancel=active(o)&&ms(b.closeAt)>now()&&status!=="SETTLING"?btn(reserved?"取消预订":offered?"放弃资格":"退出候补","cancel","ghost compact",o.id):"";
+ const cancel=active(o)&&ms(reserved||ready?o.cancelUntil:b.closeAt)>now()&&status!=="SETTLING"?btn(reserved?"取消预订":offered?"放弃资格":"退出候补","cancel","ghost compact",o.id):"";
  const timeNote=ready?`<span class="deadline live">取餐剩余 <b data-until="${ms(b.pickupEnd)}"></b></span>`:
-   reserved?`<span class="deadline">${cancel?stamp(b.closeAt)+" 前可取消":"已截单，请按时领取"}</span>`:"";
+   reserved?`<span class="deadline">${!cancel?"请按时领取":refundRate(b)===100?stamp(b.closeAt)+" 前取消全额退款":refundRate(b)===50?stamp(b.pickupStart)+" 前取消退款 50%":"现在取消不退款"}</span>`:"";
  return `<article class="line-card" id="record-${b.id}" tabindex="-1">
  <img class="thumb" src="${pic(b.category)}" alt="">
  <div class="line-info"><div class="row">${label(phaseNames[status],active(o)?offered?"orange":"green":"")}<span class="muted">${esc(b.storeName)}</span></div>
@@ -71,7 +79,7 @@ function bookingRow(o){
  <div class="line-right">${detail}${timeNote}<div class="row">${cancel}${offered&&!block()?btn("确认并支付","confirm","solid compact",o.id):""}</div></div></article>`;
 }
 function payment(o,b){
- if(o.paidCents!=null)return `已支付 ¥${money(o.paidCents)}${o.refundedCents!=null?` · 已退款 ¥${money(o.refundedCents)}`:""}`;
+ if(o.paidCents!=null)return `已支付 ¥${money(o.paidCents)}${o.refundedCents==null?"":o.refundedCents?` · 已退款 ¥${money(o.refundedCents)}`:" · 未退款"}`;
  if(o.status==="WAITING"||o.status==="OFFERED")return `确认后支付 ¥${money(b.priceCents)}`;
  return o.status==="CANCELLED"||o.status==="EXPIRED"?"未支付":`到店支付 ¥${money(b.priceCents)}`;
 }

@@ -180,10 +180,10 @@ class ApiIntegrationTest {
         long other=zhou.state().at("/notifications/0/id").asLong();
         lin.send("bookings/"+lin.state().at("/bookings/0/id").asLong()+"/cancel",Map.of(),200);
         outbox.relay();
-        await().atMost(Duration.ofSeconds(12)).until(()->lin.state().get("notifications").size()==2);
+        await().atMost(Duration.ofSeconds(12)).until(()->lin.state().get("notifications").size()==3);
         lin.send("notifications/read",Map.of("ids",java.util.List.of(own,other)),200);
         JsonNode notices=lin.state().get("notifications");
-        assertTrue(notices.at("/1/read").asBoolean());
+        assertTrue(notices.at("/2/read").asBoolean());
         assertFalse(notices.at("/0/read").asBoolean());
         assertFalse(zhou.state().at("/notifications/0/read").asBoolean());
         lin.send("notifications/read",Map.of("ids",java.util.List.of(-1)),400);

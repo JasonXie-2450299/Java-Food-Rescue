@@ -133,3 +133,4 @@ body.busy{cursor:wait}
 .box-card.sold .photo img{filter:grayscale(.85);opacity:.55}
 .clock.wallet{color:var(--pine);background:var(--mist)}.clock.wallet:hover{background:#e3ebe1}
 .ledger{list-style:none;padding:0;margin:18px 0 0;max-height:220px;overflow:auto}.ledger li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;border-top:1px solid #e3ebe1}.ledger small{display:block;color:#6b7f73}.ledger b.in{color:var(--pine)}.ledger b.out{color:#b45309}
+.clock.quota{color:#6d28d9;background:#ede9fe}.clock.quota:hover{background:#ddd6fe}.clock.quota .dots{letter-spacing:2px}.clock.quota.warn{color:#c2410c;background:#ffedd5}.clock.quota.stopped{color:#be123c;background:#fee2e2}

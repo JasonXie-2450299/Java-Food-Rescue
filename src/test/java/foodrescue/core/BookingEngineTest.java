@@ -252,7 +252,6 @@ class BookingEngineTest {
         Booking active = row(b, batchId);
         reject(409, "OUTSIDE_PICKUP_WINDOW", () -> engine.redeem(baker, active.pickupCode));
         clock.now = T.plusSeconds(1200);
-        reject(409, "BATCH_CLOSED", () -> engine.cancel(b, active.id));
         clock.now = T.plusSeconds(1800);
         reject(409, "CODE_INACTIVE", () -> engine.redeem(baker, cancelled.pickupCode));
         reject(403, "WRONG_STORE", () -> engine.redeem(barista, active.pickupCode));
@@ -480,6 +479,7 @@ class BookingEngineTest {
         engine.reserve(a, other);
         engine.withdraw(baker, other);
         tx.executeWithoutResult(status -> assertEquals(1000, em.find(Account.class, a).balanceCents));
+        tx.executeWithoutResult(status -> assertEquals(2L, events("REFUND")));
     }
 
     @Test
@@ -500,6 +500,30 @@ class BookingEngineTest {
         engine.cancel(b, tx.execute(status -> row(b, batchId)).id);
         engine.waitlist(b, batchId);
         tx.executeWithoutResult(status -> assertTrue(row(b, batchId).queueNo > row(c, batchId).queueNo));
+    }
+
+    @Test
+    void refundShrinksAfterTheCutOffAndCancellingClosesBeforeServingEnds() {
+        Instant close = T.plusSeconds(600), start = T.plusSeconds(1200), end = T.plusSeconds(3600);
+        long half = batch(north, close, start, end);
+        long none = batch(north, close, start, end);
+        long late = batch(north, close, start, end);
+        engine.reserve(a, half);
+        engine.reserve(a, none);
+        engine.reserve(a, late);
+
+        clock.now = close;
+        engine.cancel(a, tx.execute(status -> row(a, half)).id);
+        tx.executeWithoutResult(status -> assertEquals(345, row(a, half).refundedCents));
+
+        clock.now = start;
+        engine.cancel(a, tx.execute(status -> row(a, none)).id);
+        tx.executeWithoutResult(status -> assertEquals(0, row(a, none).refundedCents));
+
+        clock.now = end.minusSeconds(900);
+        long id = tx.execute(status -> row(a, late)).id;
+        reject(409, "CANCEL_CLOSED", () -> engine.cancel(a, id));
+        tx.executeWithoutResult(status -> assertEquals(100_000 - 3 * 690 + 345, em.find(Account.class, a).balanceCents));
     }
 
     private long store(String name) {

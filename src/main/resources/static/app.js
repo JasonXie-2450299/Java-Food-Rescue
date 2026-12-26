@@ -1,4 +1,4 @@
-import {icon,esc,types,roleLabel,accounts,pic,money,ms,local,md,hm,stamp,today,slot,hint,empty,label,btn,link,title,metrics,rate,s,now,batch,active,own,role,home,states,price,block,policy,gallery,noAllergen} from "./helpers.js";
+import {icon,esc,types,roleLabel,accounts,pic,money,ms,local,md,hm,stamp,today,slot,hint,empty,label,btn,link,title,metrics,rate,s,now,batch,active,own,refundRate,role,home,states,price,block,policy,gallery,noAllergen} from "./helpers.js";
 
 import {toolbar,views,choices} from "./views.js";
 import * as M from "./modals.js";
@@ -63,7 +63,7 @@ function scheduleBoundary(at){
  for(const b of s.data.batches){
   check(b.openAt);check(b.closeAt);check(b.pickupStart);check(b.pickupEnd);
  }
- for(const o of s.data.bookings)if(o.offerUntil)check(o.offerUntil);
+ for(const o of s.data.bookings){if(o.cancelUntil)check(o.cancelUntil);if(o.offerUntil)check(o.offerUntil)}
  if(block())check(s.data.eligibility.resumeAt);
 }
 function list(){
@@ -107,7 +107,7 @@ async function api(path,body){
 function version(data){
  const {now:clock,csrfToken,...rest}=data;
  const at=ms(clock);
- return JSON.stringify(rest)+local(clock).slice(0,10)+data.batches.map(b=>
+ return JSON.stringify(rest)+local(clock).slice(0,10)+data.bookings.map(o=>at<ms(o.cancelUntil||0)?"c":"-").join("")+data.batches.map(b=>
    b.openAt&&at<ms(b.openAt)?"u":at<ms(b.closeAt)?"0":at<ms(b.pickupStart)?"1":at<ms(b.pickupEnd)?"2":"3").join("");
 }
 function renderChanges(){
@@ -221,8 +221,8 @@ const handlers={
    const name=o.status==="WAITING"?"退出候补":o.status==="OFFERED"?"放弃资格":"取消预订";
    const render=()=>{
      const b=batch(o.batchId),current=b&&own(b);
-     if(!current||current.status!==o.status||phase(current,b)==="SETTLING"||now()>=ms(b.closeAt))return null;
-     return M.shell(name+"？",`<p>${esc(b.title)}</p><p>操作后将释放名额或移除排位，无法撤销。${current.paidCents!=null?`¥${money(current.paidCents)} 将退回钱包。`:""}</p><div class="row end gap-top">${btn("保留","close","ghost")}${btn("确认"+name,"cancelYes","solid danger",id)}</div>`);
+     if(!current||current.status!==o.status||phase(current,b)==="SETTLING"||now()>=ms(current.cancelUntil||b.closeAt))return null;
+     return M.shell(name+"？",`<p>${esc(b.title)}</p><p>操作后将释放名额或移除排位，无法撤销。${current.paidCents==null?"":refundRate(b)?`¥${money(Math.floor(current.paidCents*refundRate(b)/100))} 将退回钱包（${refundRate(b)}%）。`:"取餐已开始，现在取消不退款，但不计入未取餐次数。"}</p><div class="row end gap-top">${btn("保留","close","ghost")}${btn("确认"+name,"cancelYes","solid danger",id)}</div>`);
    };
    if(render())modal(render(),render);
  },

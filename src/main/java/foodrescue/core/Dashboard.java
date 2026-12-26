@@ -20,7 +20,7 @@ public class Dashboard {
         Instant withdrawnAt,boolean hidden,Instant openAt,boolean relisted) {}
     public record MyBooking(Long id,Long batchId,String status,Integer position,Instant offerUntil,String pickupCode,
                             String reason,Instant createdAt,boolean fromWaitlist,
-                            Integer paidCents,Integer refundedCents) {}
+                            Integer paidCents,Integer refundedCents,Instant cancelUntil) {}
     public record WalletLine(Long id,String type,String title,int amountCents,int balanceCents,Instant createdAt) {}
     public record Message(Long id,String message,Instant createdAt,boolean read,Long bookingId,String type) {}
     public record Eligibility(boolean canBook,int countedNoShows,Instant resumeAt,List<Long> roundBookingIds) {
@@ -91,8 +91,10 @@ public class Dashboard {
         Map<Long,Count> counts=countsFor(rows);
         List<BatchView> cards=new ArrayList<>();
         Map<Long,Instant> ends=new HashMap<>();
+        Map<Long,Instant> cancelLimits=new HashMap<>();
         for (Batch b:rows) {
             ends.put(b.id,b.pickupEnd);
+            cancelLimits.put(b.id,BookingEngine.cancelUntil(b));
             Count c=counts.computeIfAbsent(b.id,ignored->new Count());
             Store store=stores.get(b.storeId);
             int available=b.withdrawnAt==null && now.isBefore(b.closeAt)?Math.max(0,b.capacity-c.offered-c.reserved-c.picked):0;
@@ -117,7 +119,8 @@ public class Dashboard {
                 if ("NO_SHOW".equals(b.status)) history.add(new NoShowPolicy.NoShow(b.id.toString(),ends.get(b.batchId)));
                 boolean validCode="RESERVED".equals(b.status) && now.isBefore(ends.get(b.batchId));
                 mine.add(new MyBooking(b.id,b.batchId,b.status,positions.get(b.id),b.offerUntil,
-                    validCode?b.pickupCode:null,b.reason,b.createdAt,b.fromWaitlist,b.paidCents,b.refundedCents));
+                    validCode?b.pickupCode:null,b.reason,b.createdAt,b.fromWaitlist,b.paidCents,b.refundedCents,
+                    "RESERVED".equals(b.status)?cancelLimits.get(b.batchId):null));
             }
             eligibility=Eligibility.from(policy.assess(history,now));
             for (Object[] r:em.createQuery("""
