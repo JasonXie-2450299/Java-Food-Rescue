@@ -25,6 +25,8 @@ th{background:#f5f7f2;color:var(--muted);font-weight:500}
 .label.orange{background:var(--sand);color:var(--clay)}
 .label.blue{background:#dbeafe;color:#1d4ed8}
 .label.amber{background:#fef3c7;color:#b45309}
+.label.purple{background:#ede9fe;color:#6d28d9}
+.line-card.shop-card.upcoming{border-left-color:#7c3aed}
 .line-card.shop-card{border-left:6px solid}
 .line-card.shop-card.open{border-left-color:#267655}
 .line-card.shop-card.closed{border-left-color:#2563eb}

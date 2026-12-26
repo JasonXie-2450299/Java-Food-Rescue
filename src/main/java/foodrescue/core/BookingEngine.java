@@ -76,6 +76,9 @@ public class BookingEngine {
         if (batch == null) {
             throw new RuleViolation(404, "BATCH_NOT_FOUND", "找不到该批次。");
         }
+        if (batch.withdrawnAt == null && batch.openAt != null && round.now.isBefore(batch.openAt)) {
+            throw conflict("BATCH_NOT_OPEN", "该批次尚未开始预订。");
+        }
         round.requireEligible(userId);
         round.requireOpen(batch);
         List<Booking> rows = round.rows(batchId);
@@ -187,7 +190,8 @@ public class BookingEngine {
             boolean changesTerms = !batch.title.equals(next.title) || !batch.category.equals(next.category)
                     || !batch.allergens.equals(next.allergens) || batch.priceCents != next.priceCents
                     || batch.originalPriceCents != next.originalPriceCents || !batch.closeAt.equals(next.closeAt)
-                    || !batch.pickupStart.equals(next.pickupStart) || !batch.pickupEnd.equals(next.pickupEnd);
+                    || !batch.pickupStart.equals(next.pickupStart) || !batch.pickupEnd.equals(next.pickupEnd)
+                    || !java.util.Objects.equals(batch.openAt, next.openAt);
             if (changesTerms || next.capacity < batch.capacity) {
                 throw conflict("FIELDS_LOCKED", "已有学生预订或候补，只能修改介绍或增加份数。请返回后重新编辑。");
             }
@@ -199,6 +203,7 @@ public class BookingEngine {
         batch.priceCents = next.priceCents;
         batch.originalPriceCents = next.originalPriceCents;
         batch.capacity = next.capacity;
+        batch.openAt = next.openAt;
         batch.closeAt = next.closeAt;
         batch.pickupStart = next.pickupStart;
         batch.pickupEnd = next.pickupEnd;

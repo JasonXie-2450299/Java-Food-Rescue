@@ -18,6 +18,7 @@ public class Batch {
     public int priceCents;
     public int originalPriceCents;
     public int capacity;
+    public Instant openAt;
     @Column(nullable=false) public Instant closeAt;
     @Column(nullable=false) public Instant pickupStart;
     @Column(nullable=false) public Instant pickupEnd;

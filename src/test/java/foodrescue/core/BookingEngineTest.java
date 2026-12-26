@@ -430,6 +430,19 @@ class BookingEngineTest {
         });
     }
 
+    @Test
+    void bookingIsRefusedUntilTheStartTime() {
+        long batchId = standardBatch(north);
+        engine.edit(baker, batchId, new BatchForm("当日面包", "bread", "面包", "小麦", 690, 1500, 1,
+                T.plusSeconds(1200), T.plusSeconds(1800), T.plusSeconds(3600), T.plusSeconds(600)));
+        reject(409, "BATCH_NOT_OPEN", () -> engine.reserve(a, batchId));
+        reject(409, "BATCH_NOT_OPEN", () -> engine.waitlist(a, batchId));
+
+        clock.now = T.plusSeconds(600);
+        engine.reserve(a, batchId);
+        tx.executeWithoutResult(status -> assertEquals("RESERVED", row(a, batchId).status));
+    }
+
     private long store(String name) {
         Store store = new Store();
         store.name = name;

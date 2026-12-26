@@ -61,7 +61,7 @@ function scheduleBoundary(at){
   if(t>at&&t<nextBoundary)nextBoundary=t;
  };
  for(const b of s.data.batches){
-  check(b.closeAt);check(b.pickupStart);check(b.pickupEnd);
+  check(b.openAt);check(b.closeAt);check(b.pickupStart);check(b.pickupEnd);
  }
  for(const o of s.data.bookings)if(o.offerUntil)check(o.offerUntil);
  if(block())check(s.data.eligibility.resumeAt);
@@ -108,7 +108,7 @@ function version(data){
  const {now:clock,csrfToken,...rest}=data;
  const at=ms(clock);
  return JSON.stringify(rest)+local(clock).slice(0,10)+data.batches.map(b=>
-   at<ms(b.closeAt)?"0":at<ms(b.pickupStart)?"1":at<ms(b.pickupEnd)?"2":"3").join("");
+   b.openAt&&at<ms(b.openAt)?"u":at<ms(b.closeAt)?"0":at<ms(b.pickupStart)?"1":at<ms(b.pickupEnd)?"2":"3").join("");
 }
 function renderChanges(){
  redraw();
@@ -305,7 +305,7 @@ document.addEventListener("submit",async e=>{
  e.preventDefault();if(writing)return;
  const f=e.target,data=Object.fromEntries(new FormData(f));
  for(const k in data)if(k!=="password")data[k]=data[k].trim();
- if(Object.values(data).some(x=>!x))return problem("请填写完整信息，不可只输入空格。");
+ if(Object.entries(data).some(([k,x])=>!x&&k!=="openAt"))return problem("请填写完整信息，不可只输入空格。");
  try{
  if(["login","register"].includes(f.id))return await post(f.id,data,loginDone);
  if(f.id==="advance")return await handlers.advance(data.minutes);
@@ -335,6 +335,8 @@ document.addEventListener("submit",async e=>{
   body.priceCents=data.price===undefined?old.priceCents:Math.round(Number(data.price)*100);
   body.originalPriceCents=data.original===undefined?old.originalPriceCents:Math.round(Number(data.original)*100);
   for(const field of ["closeAt","pickupStart","pickupEnd"])body[field]=old&&(data[field]===undefined||data[field]===local(old[field]))?old[field]:new Date(data[field]+":00+08:00").toISOString();
+  body.openAt=data.openAt===undefined?old.openAt:!data.openAt?null:old?.openAt&&data.openAt===local(old.openAt)?old.openAt:new Date(data.openAt+":00+08:00").toISOString();
+  if(body.openAt&&ms(body.openAt)>=ms(body.closeAt))return problem("开始预订时间须早于预订截止时间。");
   if(body.priceCents>body.originalPriceCents)return problem("余餐价不能超过原价。");
   if(!(now()<ms(body.closeAt)&&ms(body.closeAt)<=ms(body.pickupStart)&&ms(body.pickupStart)<ms(body.pickupEnd)))return problem("请确认截止时间晚于当前时间，且不晚于开始取餐时间。取餐结束须晚于开始。");
   return await post(old?`batches/${old.id}/${f.id}`:"batches",body,()=>{if(f.id==="edit"){backToShop();toast("修改已保存")}else{s.shopAll=true;route("shop");toast(old?"已重新上架":"发布成功，学生已可以预订")}});
