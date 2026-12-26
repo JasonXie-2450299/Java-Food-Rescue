@@ -96,6 +96,19 @@ function messages(){
  return title("消息通知",unread?`${unread} 条未读 · 预订进度与取餐提醒`:"预订进度与取餐提醒",unread?btn("全部标记已读","read","soft"):"")+
    (notices.length?`<div class="panel inset">${notices.map(messageRow).join("")}</div>`:empty("暂无消息"));
 }
+function earnings(){
+ const day=v=>local(v).slice(0,10);
+ const inRange=x=>s.range==="all"||(s.range==="today"?day(x.at)===day(now()):ms(x.at)>now()-30*86400000);
+ const pending=s.data.sales.filter(x=>x.type==="RESERVED");
+ const rows=s.data.sales.filter(x=>x.type!=="RESERVED"&&inRange(x));
+ const of=type=>rows.filter(x=>x.type===type),sum=list=>list.reduce((a,x)=>a+x.cents,0);
+ const collected=of("PICKED_UP"),late=of("CANCELLED"),missed=of("NO_SHOW"),refunds=of("REFUND");
+ const tabs=[["today","今日"],["month","近 30 天"],["all","全部"]].map(([key,text])=>btn(text,"range",s.range===key?"chosen":"",key)).join("");
+ return `<div class="tabs">${tabs}</div>`+
+ metrics([["实收金额","¥"+money(sum(collected)+sum(late)+sum(missed))],["退款金额","¥"+money(sum(refunds))],["退款笔数",refunds.length,"笔"]])+
+ `<p class="muted breakdown">实收构成：已取餐 ¥${money(sum(collected))} · 取消未全额退款 ¥${money(sum(late))} · 未取餐 ¥${money(sum(missed))}</p>
+ <div class="panel pending"><span>待取餐金额</span><b>¥${money(sum(pending))}</b><small>${pending.length} 份，取餐或结束后计入实收</small></div>`;
+}
 function shop(){
  const list=s.data.batches,tot=k=>list.reduce((a,b)=>a+b[k],0);
  const published=list.reduce((a,b)=>a+(b.withdrawnAt?b.pickedUp:b.capacity),0);
@@ -103,7 +116,8 @@ function shop(){
  const visible=list.filter(b=>!b.hidden&&(s.shopAll||rank(b)<3))
   .sort((x,y)=>rank(x)-rank(y)||(rank(x)<3?ms(x.closeAt)-ms(y.closeAt):ms(y.pickupEnd)-ms(x.pickupEnd)));
  return title(s.data.user.storeName||"批次管理","查看本店余餐与取餐进度",link(icon("scan")+"核销取餐","redeem","ghost")+link(icon("plus")+"发布余餐","publish","solid"))+
- metrics([["累计发布",published,"份"],["待核销",tot("reserved"),"份"],["候补中",tot("waiting"),"人"],["已领取",tot("pickedUp"),"份"]])+
+ earnings()+
+metrics([["累计发布",published,"份"],["待核销",tot("reserved"),"份"],["候补中",tot("waiting"),"人"],["已领取",tot("pickedUp"),"份"]])+
  `<div class="tabs gap">${btn("全部批次","shopAll",s.shopAll?"chosen":"")}${btn("进行中","shopOpen",!s.shopAll?"chosen":"")}</div>`+
  (visible.length?visible.map(b=>`<article class="line-card shop-card ${ms(b.pickupEnd)<=now()?"ended":b.withdrawnAt?"withdrawn":ms(b.closeAt)<=now()?"closed":upcoming(b)?"upcoming":"open"}"><img class="thumb" src="${pic(b.category)}" alt="">
  <div class="line-info"><div class="row">${ms(b.pickupEnd)<=now()?label("已结束"):b.withdrawnAt?label("已下架","amber"):ms(b.closeAt)<=now()?label("已截单","blue"):upcoming(b)?label("未开售","purple"):label("开放预订","green")}<span class="muted">¥${money(b.priceCents)} · 共 ${b.capacity} 份</span></div><h3><button data-action="detail" data-id="${b.id}">${esc(b.title)} ${icon("arrow",15)}</button></h3>${upcoming(b)?`<p class="sub">开售 ${stamp(b.openAt)}</p>`:""}<p class="sub">截止 ${stamp(b.closeAt)}</p><p class="sub">取餐 ${slot(b,now())}</p><div class="row gap-top">${rank(b)<2||(b.withdrawnAt&&!b.relisted&&ms(b.pickupEnd)>now())?btn("编辑","edit","ghost compact",b.id):""}${rank(b)<3?btn("下架","withdraw","ghost compact withdraw",b.id):btn("删除","remove","ghost compact remove",b.id)}</div></div>

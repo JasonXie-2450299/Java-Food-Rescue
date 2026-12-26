@@ -203,6 +203,7 @@ const handlers={
  history(){s.history=true;show()},
  shopOpen(){s.shopAll=false;show()},
  shopAll(){s.shopAll=true;show()},
+ range(key){s.range=key;show()},
  rules(){modal(M.info())},
  login(){modal(M.login())},
  register(){modal(M.login(true))},

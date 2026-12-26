@@ -155,6 +155,21 @@ class ApiIntegrationTest {
         assertTrue(zhou.state().at("/bookings/0/position").isNull());
     }
 
+    @Test void shopSeesItsOwnSalesAndRefundsWithoutStudentDetails() throws Exception {
+        Browser lin=new Browser().login("lin"),bakery=new Browser().login("bakery"),cafe=new Browser().login("cafe");
+        long batchId=lin.state().at("/batches/0/id").asLong();
+        lin.send("batches/"+batchId+"/reserve",Map.of(),200);
+        JsonNode sales=bakery.state().get("sales");
+        assertEquals("RESERVED",sales.at("/0/type").asText());
+        assertEquals(690,sales.at("/0/cents").asInt());
+        lin.send("bookings/"+lin.state().at("/bookings/0/id").asLong()+"/cancel",Map.of(),200);
+        sales=bakery.state().get("sales");
+        assertEquals(1,sales.size());
+        assertEquals("REFUND",sales.at("/0/type").asText());
+        assertTrue(cafe.state().get("sales").isEmpty());
+        assertTrue(lin.state().get("sales").isEmpty());
+    }
+
     private static void checkRanks(JsonNode page,int expected) {
         int waiting=0;
         for (JsonNode row:page.get("bookings")) {
