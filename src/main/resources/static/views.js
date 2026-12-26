@@ -67,7 +67,7 @@ function bookingRow(o){
  offered?`<div class="countdown">请在 <b data-until="${ms(o.offerUntil)}">--:--</b> 内确认</div>`:
  o.status==="WAITING"?`<strong class="position">当前排在第 ${esc(o.position)} 位</strong>`:
  o.reason?`<p class="muted">${esc(o.reason)}</p>`:"";
- const cancel=active(o)&&ms(reserved||ready?o.cancelUntil:b.closeAt)>now()&&status!=="SETTLING"?btn(reserved?"取消预订":offered?"放弃资格":"退出候补","cancel","ghost compact",o.id):"";
+ const cancel=active(o)&&ms(reserved||ready?o.cancelUntil:b.closeAt)>now()&&status!=="SETTLING"?btn(reserved?"取消预订":offered?"放弃资格":"退出候补","cancel","ghost compact cancel-order",o.id):"";
  const timeNote=ready?`<span class="deadline live">取餐剩余 <b data-until="${ms(b.pickupEnd)}"></b></span>`:
    reserved?`<span class="deadline">${!cancel?"请按时领取":refundRate(b)===100?stamp(b.closeAt)+" 前取消全额退款":refundRate(b)===50?stamp(b.pickupStart)+" 前取消退款 50%":"现在取消不退款"}</span>`:"";
  return `<article class="line-card" id="record-${b.id}" tabindex="-1">

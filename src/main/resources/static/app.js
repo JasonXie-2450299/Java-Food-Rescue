@@ -224,7 +224,7 @@ const handlers={
    const render=()=>{
      const b=batch(o.batchId),current=b&&own(b);
      if(!current||current.status!==o.status||phase(current,b)==="SETTLING"||now()>=ms(current.cancelUntil||b.closeAt))return null;
-     return M.shell(name+"？",`<p>${esc(b.title)}</p><p>操作后将释放名额或移除排位，无法撤销。${current.paidCents==null?"":refundRate(b)?`¥${money(Math.floor(current.paidCents*refundRate(b)/100))} 将退回钱包（${refundRate(b)}%）。`:"取餐已开始，现在取消不退款，但不计入未取餐次数。"}</p><div class="row end gap-top">${btn("保留","close","ghost")}${btn("确认"+name,"cancelYes","solid danger",id)}</div>`);
+     return M.shell(name+"？",`<p>${esc(b.title)}</p><p>操作后将释放名额或移除排位，无法撤销。${current.paidCents==null?"":refundRate(b)?`¥${money(Math.floor(current.paidCents*refundRate(b)/100))} 将退回钱包（${refundRate(b)}%）。`:"取餐已开始，现在取消不退款，但不计入未取餐次数。"}</p><div class="row end gap-top">${btn("保留","close","ghost pop")}${btn("确认"+name,"cancelYes","solid danger pop bright",id)}</div>`);
    };
    if(render())modal(render(),render);
  },
