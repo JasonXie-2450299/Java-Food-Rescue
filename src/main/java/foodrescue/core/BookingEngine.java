@@ -75,6 +75,12 @@ public class BookingEngine {
             throw conflict("BALANCE_LIMIT", "钱包余额最多为 ¥2000。");
         }
         round.record(student, null, "TOPUP", "钱包充值", amountCents);
+        BookingEvent event = new BookingEvent();
+        event.studentId = userId;
+        event.type = "TOPUP";
+        event.detail = "充值 ¥%.2f 已到账，当前余额 ¥%.2f。".formatted(amountCents / 100.0, student.balanceCents / 100.0);
+        event.createdAt = round.now;
+        em.persist(event);
     }
 
     public void reserve(long userId, long batchId) {

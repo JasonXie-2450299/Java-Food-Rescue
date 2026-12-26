@@ -467,6 +467,7 @@ class BookingEngineTest {
         reject(409, "INSUFFICIENT_BALANCE", () -> engine.reserve(a, batchId));
         reject(400, "INVALID_AMOUNT", () -> engine.topUp(a, 50));
         engine.topUp(a, 1000);
+        tx.executeWithoutResult(status -> assertEquals(1L, events("TOPUP")));
         engine.reserve(a, batchId);
         engine.reserve(a, batchId);
         tx.executeWithoutResult(status -> assertEquals(310, em.find(Account.class, a).balanceCents));

@@ -90,14 +90,14 @@ class ApiIntegrationTest {
         lin.send("batches/"+id+"/reserve",Map.of(),200);
         assertTrue(lin.state().get("notifications").isEmpty());
         outbox.relay();
-        await().atMost(Duration.ofSeconds(12)).until(()->lin.state().get("notifications").size()==1);
-        String event=jdbc.queryForObject("select id from booking_events",Long.class).toString();
+        await().atMost(Duration.ofSeconds(12)).until(()->lin.state().get("notifications").size()==2);
+        String event=jdbc.queryForObject("select id from booking_events where type='RESERVED'",Long.class).toString();
         outbox.consume(event);
         var page=lin.state();
-        assertEquals(1,page.get("notifications").size());
+        assertEquals(2,page.get("notifications").size());
         assertEquals(page.at("/bookings/0/id"),page.at("/notifications/0/bookingId"));
         assertEquals("RESERVED",page.at("/notifications/0/type").asText());
-        assertTrue(new Browser().login("zhou").state().get("notifications").isEmpty());
+        for (JsonNode notice : new Browser().login("zhou").state().get("notifications")) assertEquals("TOPUP",notice.get("type").asText());
         lin.send("notifications/read",Map.of(),200);
         assertTrue(lin.state().at("/notifications/0/read").asBoolean());
     }
@@ -189,13 +189,13 @@ class ApiIntegrationTest {
         lin.send("batches/"+batchId+"/reserve",Map.of(),200);
         zhou.send("batches/"+batchId+"/reserve",Map.of(),200);
         outbox.relay();
-        await().atMost(Duration.ofSeconds(12)).until(()->lin.state().get("notifications").size()==1
-            && zhou.state().get("notifications").size()==1);
+        await().atMost(Duration.ofSeconds(12)).until(()->lin.state().get("notifications").size()==2
+            && zhou.state().get("notifications").size()==2);
         long own=lin.state().at("/notifications/0/id").asLong();
         long other=zhou.state().at("/notifications/0/id").asLong();
         lin.send("bookings/"+lin.state().at("/bookings/0/id").asLong()+"/cancel",Map.of(),200);
         outbox.relay();
-        await().atMost(Duration.ofSeconds(12)).until(()->lin.state().get("notifications").size()==3);
+        await().atMost(Duration.ofSeconds(12)).until(()->lin.state().get("notifications").size()==4);
         lin.send("notifications/read",Map.of("ids",java.util.List.of(own,other)),200);
         JsonNode notices=lin.state().get("notifications");
         assertTrue(notices.at("/2/read").asBoolean());
