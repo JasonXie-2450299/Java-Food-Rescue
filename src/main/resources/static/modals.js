@@ -29,7 +29,7 @@ function details(b){
  <p>${icon("clock")}<span>取餐时间</span><b>${slot(b,now())}</b></p>
  <p>${icon("bag")}<span>预订截止</span><b>${stamp(b.closeAt)}</b></p>
  <p>${icon("info")}<span>过敏原</span><b>${esc(b.allergens)}</b></p></div>
- ${student?(ended?hint(`该批次已结束参与，不能再次预订或候补。<br>订单 #${booked.id} · ${states[booked.status]}${booked.reason?" · "+esc(booked.reason):""}`):block()?policy():hint(booked?`当前状态 · ${states[booked.status]}`:closed?"该批次已截止预订。":b.available?`剩余 ${b.available} 份。到店付款，预订后请按时取餐。`:`当前有 ${b.waiting} 人候补。获得资格后须在 5 分钟内且在截单前确认。`)):""}
+ ${student?(ended?hint(`该批次已结束参与，不能再次预订或候补。<br>订单 #${booked.id} · ${states[booked.status]}${booked.reason?" · "+esc(booked.reason):""}`):block()?policy():hint(booked?`当前状态 · ${states[booked.status]}`:closed?"该批次已截止预订。":b.available?`剩余 ${b.available} 份。到店付款，预订后请按时取餐。`:`已售完，暂时无法直接预订。当前有 ${b.waiting} 人候补。获得资格后须在 5 分钟内且在截单前确认。`)):""}
  <div class="dialog-actions">${price(b)}${action}</div>`, `<img class="cover" src="${pic(b.category)}" alt="">`);
 }
 function receipt(b){

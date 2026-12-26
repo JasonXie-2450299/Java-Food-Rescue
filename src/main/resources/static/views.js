@@ -15,9 +15,9 @@ function toolbar(){
 const upcoming=b=>!!b.openAt&&ms(b.openAt)>now();
 function boxCard(b){
  const booked=own(b), ended=booked&&!active(booked);
- const badge=ended?(booked.status==="CANCELLED"?"已退出":"已结束"):booked?states[booked.status]:b.available?`剩余 ${b.available} 份`:`售罄 · ${b.waiting?b.waiting+" 人候补":"可候补"}`;
+ const badge=ended?(booked.status==="CANCELLED"?"已退出":"已结束"):booked?states[booked.status]:b.available?`剩余 ${b.available} 份`:`已售完${b.waiting?" · "+b.waiting+" 人候补":""}`;
  const action=ended?"历史详情":booked?"查看预订":block()?"查看详情":b.available?"立即预订":"加入候补";
- return `<article class="box-card">
+ return `<article class="box-card${!b.available&&!booked?" sold":""}">
  <div class="photo"><img src="${pic(b.category)}" alt=""><span class="stock ${ended?"out":booked?"booked":!b.available?"out":b.available<3?"low":""}">${badge}</span></div>
  <div class="copy"><p class="store">${icon("shop",15)}${esc(b.storeName)}</p>
  <h3><button data-action="detail" data-id="${b.id}">${esc(b.title)}</button></h3>
