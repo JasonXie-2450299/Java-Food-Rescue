@@ -40,7 +40,7 @@ function receipt(b){
    return shell(phaseNames[status],`<p>${esc(b.title)} · ${esc(b.storeName)}</p>${btn("查看订单","order","solid full",o.id)}`);
  }
  const waiting=o.status==="WAITING";
- return shell(waiting?"已加入候补":"预订成功",`<p>${esc(b.title)} · ${esc(b.storeName)}</p><div class="ticket">${waiting?`<span>当前排位</span><strong>第 ${esc(o.position)} 位</strong><p>请关注消息，收到资格后及时确认。</p>`:`<span>取餐码</span><strong>${esc(o.pickupCode)}</strong><p>${slot(b,now())} · ${esc(b.location)}</p>`}</div><div class="row end">${btn("继续浏览","close","ghost")}${btn("我的预订","mine","solid")}</div>`);
+ return shell(waiting?"已加入候补":"预订成功",`<p>${esc(b.title)} · ${esc(b.storeName)}</p><div class="ticket">${waiting?`<span>当前排位</span><strong>第 ${esc(o.position)} 位</strong><p>请关注消息，收到资格后及时确认。</p>`:`<span>取餐码</span><strong>${esc(o.pickupCode)}</strong><p>${slot(b,now())} · ${esc(b.location)}</p>`}</div><div class="row end gap-top">${btn("继续浏览","close","ghost")}${btn("我的预订","mine","solid")}</div>`);
 }
 function profile(){
  const u=s.data.user;

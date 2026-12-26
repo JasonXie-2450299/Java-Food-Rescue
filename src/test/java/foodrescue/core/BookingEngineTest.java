@@ -443,6 +443,25 @@ class BookingEngineTest {
         tx.executeWithoutResult(status -> assertEquals("RESERVED", row(a, batchId).status));
     }
 
+    @Test
+    void relistingKeepsTheOldListingWhenAnOrderWasCollected() {
+        long batchId = standardBatch(north);
+        engine.reserve(a, batchId);
+        clock.now = T.plusSeconds(1800);
+        String code = tx.execute(status -> row(a, batchId).pickupCode);
+        engine.redeem(baker, code);
+        engine.withdraw(baker, batchId);
+        BatchForm form = new BatchForm("重新上架", "bread", "面包", "小麦", 500, 1500, 1,
+                T.plusSeconds(2400), T.plusSeconds(2700), T.plusSeconds(3600));
+        engine.relist(baker, batchId, form);
+        reject(409, "CANNOT_RELIST", () -> engine.relist(baker, batchId, form));
+
+        tx.executeWithoutResult(status -> {
+            assertNull(em.find(Batch.class, batchId).hiddenAt);
+            assertEquals("PICKED_UP", row(a, batchId).status);
+        });
+    }
+
     private long store(String name) {
         Store store = new Store();
         store.name = name;
