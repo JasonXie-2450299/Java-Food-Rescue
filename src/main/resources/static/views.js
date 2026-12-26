@@ -1,4 +1,4 @@
-import {icon,esc,types,roleLabel,accounts,pic,money,ms,local,md,hm,stamp,today,slot,hint,empty,label,btn,link,title,metrics,rate,s,now,batch,active,own,refundRate,role,home,states,price,block,policy,gallery,allergenPicker} from "./helpers.js";
+import {icon,esc,types,roleLabel,accounts,pic,money,ms,local,md,hm,stamp,today,slot,hint,empty,label,btn,link,title,metrics,rate,s,now,batch,active,own,refundRate,role,home,states,price,block,policy,gallery,allergenPicker,allergenTags} from "./helpers.js";
 
 import {agenda,currentOrders,messageRow,phase,phaseNames} from "./tasks.js";
 
@@ -31,6 +31,7 @@ function boxCard(b){
  <div class="copy"><p class="store">${icon("shop",15)}${esc(b.storeName)}</p>
  <h3><button data-action="detail" data-id="${b.id}">${esc(b.title)}</button></h3>
  <div class="sub">${icon("clock",16)}<span>${slot(b,now())} 取餐</span></div>
+ ${allergenTags(b.allergens)}
  <div class="card-bottom">${price(b)}${btn(action,ended?"past":booked?"order":"choose",b.available&&!booked&&!block()?"solid compact":"soft compact",booked&&!ended?booked.id:b.id)}</div>
  </div></article>`;
 }

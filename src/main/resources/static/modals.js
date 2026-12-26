@@ -1,4 +1,4 @@
-import {icon,esc,types,roleLabel,accounts,pic,money,ms,local,md,hm,stamp,today,slot,hint,empty,label,btn,link,title,metrics,rate,s,now,batch,active,own,role,home,states,price,block,policy,gallery} from "./helpers.js";
+import {icon,esc,types,roleLabel,accounts,pic,money,ms,local,md,hm,stamp,today,slot,hint,empty,label,btn,link,title,metrics,rate,s,now,batch,active,own,role,home,states,price,block,policy,gallery,allergenTags} from "./helpers.js";
 
 import {phase,phaseNames} from "./tasks.js";
 
@@ -29,7 +29,7 @@ function details(b){
  <div class="details"><p>${icon("pin")}<span>取餐地点</span><b>${esc(b.location)}</b></p>
  <p>${icon("clock")}<span>取餐时间</span><b>${slot(b,now())}</b></p>
  <p>${icon("bag")}<span>预订截止</span><b>${stamp(b.closeAt)}</b></p>
- <p>${icon("info")}<span>过敏原</span><b>${esc(b.allergens)}</b></p></div>
+ <p>${icon("info")}<span>过敏原</span><b>${allergenTags(b.allergens)}</b></p></div>
  ${student?(ended?hint(`该批次已结束参与，不能再次预订或候补。<br>订单 #${booked.id} · ${states[booked.status]}${booked.reason?" · "+esc(booked.reason):""}`):block()?policy():hint(booked?`当前状态 · ${states[booked.status]}`:closed?"该批次已截止预订。":b.available?`剩余 ${b.available} 份。确认预订将从钱包支付 ¥${money(b.priceCents)}${role()?`，当前余额 ¥${money(s.data.user.balanceCents)}`:""}。`:`已售完，暂时无法直接预订。当前有 ${b.waiting} 人候补。获得资格后须在 5 分钟内且在截单前确认。`)):""}
  <div class="dialog-actions">${price(b)}${action}</div>`, `<img class="cover" src="${pic(b.category)}" alt="">`);
 }

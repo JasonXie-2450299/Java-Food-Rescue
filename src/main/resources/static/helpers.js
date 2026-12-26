@@ -67,6 +67,18 @@ function policy(){
 }
 const allergenList=[["小麦","🌾","含麸质谷物（小麦）"],["牛奶","🥛"],["鸡蛋","🥚"],["花生","🥜"],["坚果","🌰"],["大豆","🫘"],["鱼","🐟"],["甲壳类","🦐","甲壳类（虾蟹）"],["芝麻","🥯"]];
 const noAllergen="无已知过敏原";
+function allergenTags(text=""){
+ if(text.trim()===noAllergen)return `<div class="allergens"><span class="tag none">✅ ${noAllergen}</span></div>`;
+ const emoji=name=>allergenList.find(([key])=>name.includes(key))?.[1]||(name.includes("乳")?"🥛":"⚠️");
+ let maybe=false;
+ const tags=text.replace(/。$/,"").split(/[，,；;]/).flatMap(clause=>{
+  let part=clause.trim();
+  if(part.startsWith("可能"))maybe=true;
+  part=part.replace(/^(可能含有|可能含|含有|含(?!麸))/,"");
+  return part.split(/[、和及]/).map(v=>v.trim()).filter(Boolean).map(name=>`<span class="tag${maybe?" maybe":""}">${emoji(name)} ${maybe?"可能含":""}${esc(name)}</span>`);
+ }).join("");
+ return tags?`<div class="allergens" aria-label="过敏原">${tags}</div>`:"";
+}
 function readAllergens(text=""){
  const clean=text.trim();
  if(!clean||clean===noAllergen)return {picked:clean?[noAllergen]:[],other:""};
@@ -88,4 +100,4 @@ function gallery(selected="bread",disabled=false){
  return `<div class="cards">${Object.entries(types).map(([k,v],index)=>`<label><input type="radio" name="category" value="${k}" ${k===selected?"checked":""} ${disabled?"disabled":""} required><span><img alt="" src="${pic(k)}">${v}</span></label>`).join("")}</div>`;
 }
 
-export {icon,esc,types,roleLabel,accounts,pic,money,ms,local,md,hm,stamp,exact,today,slot,hint,empty,label,btn,link,title,metrics,rate,s,now,batch,active,own,refundRate,role,home,states,price,block,policy,gallery,allergenPicker,noAllergen};
+export {icon,esc,types,roleLabel,accounts,pic,money,ms,local,md,hm,stamp,exact,today,slot,hint,empty,label,btn,link,title,metrics,rate,s,now,batch,active,own,refundRate,role,home,states,price,block,policy,gallery,allergenPicker,noAllergen,allergenTags};
