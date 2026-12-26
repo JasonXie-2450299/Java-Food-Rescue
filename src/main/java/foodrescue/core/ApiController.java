@@ -20,6 +20,7 @@ public class ApiController {
     public record Ticket(@NotBlank String pickupCode) {}
     public record Jump(int minutes) {}
     public record TopUp(int amountCents) {}
+    public record Selection(@NotEmpty @Size(max=200) List<@NotNull @Positive Long> ids) {}
     public record ReadNotices(@Size(max=60) List<@NotNull @Positive Long> ids) {}
 
     private final AccountRepository accounts;
@@ -98,6 +99,13 @@ public class ApiController {
     @PostMapping("/batches/{id}/delete")
     public Map<String,Boolean> delete(@PathVariable long id) {
         engine.hide(actor().id,id);
+        return OK;
+    }
+
+    @RequireRole("MERCHANT")
+    @PostMapping("/batches/delete")
+    public Map<String,Boolean> deleteMany(@Valid @RequestBody Selection body) {
+        engine.hideAll(actor().id,body.ids());
         return OK;
     }
 

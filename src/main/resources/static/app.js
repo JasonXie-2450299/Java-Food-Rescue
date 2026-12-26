@@ -133,7 +133,7 @@ async function refresh(force=false){
  s.mine=new Map(data.bookings.map(o=>[o.batchId,o]));
  scheduleBoundary(ms(data.now));
  if(session){
-   Object.assign(s,{history:false,shopAll:true,eventFilter:"",q:"",category:"all",fast:false,order:"default"});
+   Object.assign(s,{history:false,shopAll:true,selecting:false,eventFilter:"",q:"",category:"all",fast:false,order:"default"});
    if(!force){desired="";requestedBatch=null}
    route(home());
    return;
@@ -232,6 +232,22 @@ const handlers={
  edit(id){s.editId=Number(id);s.shopScroll=window.scrollY;route("edit")},
  back(){backToShop()},
  relistYes(){return pendingRelist?.()},
+ select(){s.selecting=!s.selecting;s.picked.clear();show()},
+ pickAll(){
+  const ids=[...document.querySelectorAll("[data-pick]")].map(x=>Number(x.dataset.pick));
+  const all=ids.every(id=>s.picked.has(id));
+  for(const id of ids)all?s.picked.delete(id):s.picked.add(id);
+  show();
+ },
+ removePicked(){
+   const render=()=>{
+     const chosen=s.data.batches.filter(b=>s.picked.has(b.id)&&!b.hidden);
+     if(!chosen.length)return null;
+     return M.shell(`删除 ${chosen.length} 个批次？`,`<p>${chosen.map(b=>esc(b.title)).join("、")}</p><p>删除后将从本店列表中移除，无法恢复。学生的订单记录和统计数据会保留。</p><div class="row end gap-top">${btn("保留","close","ghost pop")}${btn("确认删除","removePickedYes","solid danger pop bright")}</div>`);
+   };
+   if(render())modal(render(),render);
+ },
+ removePickedYes(){const ids=[...s.picked];return post("batches/delete",{ids},()=>{s.picked.clear();s.selecting=false;show();toast(`已删除 ${ids.length} 个批次`)})},
  withdraw(id){
    const render=()=>{
      const b=batch(Number(id));
@@ -276,6 +292,8 @@ function request(id,path){
 }
 document.addEventListener("click",async e=>{
  if(e.target===dialog){const rect=dialog.getBoundingClientRect();if(e.clientX<rect.left||e.clientX>rect.right||e.clientY<rect.top||e.clientY>rect.bottom)handlers.close();return}
+ const pick=s.selecting&&e.target.closest(".shop-card")?.querySelector("[data-pick]");
+ if(pick&&e.target!==pick&&!e.target.closest("h3 button")){pick.click();return}
  const el=e.target.closest("[data-action],a[href^='#']");
  if(!el||writing)return;
  if(el.matches("a")){
@@ -302,6 +320,7 @@ document.addEventListener("change",e=>{
   const other=e.target.form.elements.allergenOther,open=ticks.some(t=>t.value==="其他"&&t.checked);
   other.hidden=other.disabled=!open;other.required=open;
  }
+ if(e.target.dataset.pick){const id=Number(e.target.dataset.pick);e.target.checked?s.picked.add(id):s.picked.delete(id);show()}
  if(e.target.id==="sort"){s.order=e.target.value;list()}
  if(e.target.id==="available"){s.fast=e.target.checked;list()}
  if(e.target.id==="eventFilter"){s.eventFilter=e.target.value;show()}

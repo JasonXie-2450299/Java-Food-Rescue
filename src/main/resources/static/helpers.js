@@ -45,7 +45,7 @@ const metrics=data=>`<div class="metrics">${data.map(([key,value,unit])=>`<div><
 const rate=(part,total)=>total?Math.round(1000*part/total)/10+"%":"—";
 const actions=items=>items.map(([text,key,style,id])=>btn(text,key,style,id)).join("");
 
-const s={data:null,page:"market",sync:0,q:"",category:"all",fast:false,order:"default",history:false,eventFilter:"",shopAll:true,ended:false,range:"today"};
+const s={data:null,page:"market",sync:0,q:"",category:"all",fast:false,order:"default",history:false,eventFilter:"",shopAll:true,ended:false,selecting:false,picked:new Set(),range:"today"};
 const now=()=>ms(s.data.now)+Date.now()-s.sync;
 const batch=id=>s.byId.get(Number(id));
 const active=o=>["WAITING","RESERVED","OFFERED"].includes(o.status);

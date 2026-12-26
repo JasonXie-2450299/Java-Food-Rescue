@@ -544,6 +544,20 @@ class BookingEngineTest {
         });
     }
 
+    @Test
+    void severalFinishedBatchesAreDeletedTogetherOrNotAtAll() {
+        long one = standardBatch(north), two = standardBatch(north);
+        long live = batch(north, T.plusSeconds(7200), T.plusSeconds(7800), T.plusSeconds(9000));
+        clock.now = T.plusSeconds(3600);
+        reject(409, "BATCH_ACTIVE", () -> engine.hideAll(baker, java.util.List.of(one, live)));
+        tx.executeWithoutResult(status -> assertNull(em.find(Batch.class, one).hiddenAt));
+        engine.hideAll(baker, java.util.List.of(one, two));
+        tx.executeWithoutResult(status -> {
+            assertNotNull(em.find(Batch.class, one).hiddenAt);
+            assertNotNull(em.find(Batch.class, two).hiddenAt);
+        });
+    }
+
     private long store(String name) {
         Store store = new Store();
         store.name = name;

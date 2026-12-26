@@ -195,20 +195,29 @@ public class BookingEngine {
     }
 
     public void hide(long userId, long batchId) {
+        hideAll(userId, List.of(batchId));
+    }
+
+    public void hideAll(long userId, List<Long> batchIds) {
         Round round = begin();
         Account merchant = requireRole(userId, "MERCHANT");
-        Batch batch = round.batch(batchId);
-        if (batch == null) {
-            throw new RuleViolation(404, "BATCH_NOT_FOUND", "找不到该批次。");
+        List<Batch> batches = new ArrayList<>();
+        for (long batchId : batchIds) {
+            Batch batch = round.batch(batchId);
+            if (batch == null) {
+                throw new RuleViolation(404, "BATCH_NOT_FOUND", "找不到该批次。");
+            }
+            if (merchant.storeId == null || !merchant.storeId.equals(batch.storeId)) {
+                throw new RuleViolation(403, "WRONG_STORE", "只能删除本店的批次。");
+            }
+            if (batch.hiddenAt == null && batch.withdrawnAt == null && round.now.isBefore(batch.pickupEnd)) {
+                throw conflict("BATCH_ACTIVE", "该批次仍在进行中，请先下架。");
+            }
+            batches.add(batch);
         }
-        if (merchant.storeId == null || !merchant.storeId.equals(batch.storeId)) {
-            throw new RuleViolation(403, "WRONG_STORE", "只能删除本店的批次。");
+        for (Batch batch : batches) {
+            if (batch.hiddenAt == null) batch.hiddenAt = round.now;
         }
-        if (batch.hiddenAt != null) return;
-        if (batch.withdrawnAt == null && round.now.isBefore(batch.pickupEnd)) {
-            throw conflict("BATCH_ACTIVE", "该批次仍在进行中，请先下架。");
-        }
-        batch.hiddenAt = round.now;
     }
 
     public void edit(long userId, long batchId, BatchForm form) {
