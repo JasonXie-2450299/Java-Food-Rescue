@@ -12,4 +12,5 @@ public class Account {
     @Column(nullable=false, length=16) public String role;
     public Long storeId;
     public boolean demoAccount;
+    @Column(nullable=false) @org.hibernate.annotations.ColumnDefault("0") public int balanceCents;
 }

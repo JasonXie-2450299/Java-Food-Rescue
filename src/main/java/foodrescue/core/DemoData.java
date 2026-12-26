@@ -88,6 +88,8 @@ public class DemoData implements ApplicationRunner {
         changeTime(0);
         for (String entity : new String[]{"Notice","BookingEvent","Booking","Batch"})
             em.createQuery("delete from "+entity).executeUpdate();
+        em.createQuery("delete from WalletEntry").executeUpdate();
+        em.createQuery("update Account a set a.balanceCents=0").executeUpdate();
         seed(false);
     }
 

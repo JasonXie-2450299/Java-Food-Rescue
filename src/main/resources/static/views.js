@@ -9,13 +9,14 @@ function toolbar(){
  const time=demo?`<button class="clock" data-action="clock" title="演示时钟" aria-label="演示时钟">${icon("clock",16)}<span>演示</span><time data-clock>${hm(now())}</time></button>`:"";
  const fast=demo?`<button class="switch" data-action="switch" title="切换演示账号" aria-label="切换演示账号">${icon("switch",17)}<span>${user?"切换角色":"体验账号"}</span></button>`:"";
  const bell=role()==="STUDENT"?`<a href="#messages" aria-label="消息通知" class="bell${unread?" unread":""}">${icon("bell",21)}</a>`:"";
+ const purse=role()==="STUDENT"?`<button class="clock wallet" data-action="wallet" title="钱包" aria-label="钱包">${icon("bag",16)}<span>钱包</span><b>¥${money(user.balanceCents)}</b></button>`:"";
  const profile=user?`${bell}<button class="profile" data-action="profile"><span class="avatar">${esc(Array.from(user.name)[0])}</span><span class="name">${esc(user.name)}</span>${icon("down",15)}</button>`:btn('登录<span class="optional"> / 注册</span>',"login","solid compact");
- return {nav,tools:time+fast+profile};
+ return {nav,tools:time+purse+fast+profile};
 }
 const upcoming=b=>!!b.openAt&&ms(b.openAt)>now();
 function boxCard(b){
- const booked=own(b), ended=booked&&!active(booked);
- const badge=ended?(booked.status==="CANCELLED"?"已退出":"已结束"):booked?states[booked.status]:b.available?`剩余 ${b.available} 份`:`已售完${b.waiting?" · "+b.waiting+" 人候补":""}`;
+ const mine=own(b), booked=mine?.status==="CANCELLED"?undefined:mine, ended=booked&&!active(booked);
+ const badge=ended?"已结束":booked?states[booked.status]:b.available?`剩余 ${b.available} 份`:`已售完${b.waiting?" · "+b.waiting+" 人候补":""}`;
  const action=ended?"历史详情":booked?"查看预订":block()?"查看详情":b.available?"立即预订":"加入候补";
  return `<article class="box-card${!b.available&&!booked?" sold":""}">
  <div class="photo"><img src="${pic(b.category)}" alt=""><span class="stock ${ended?"out":booked?"booked":!b.available?"out":b.available<3?"low":""}">${badge}</span></div>
@@ -38,7 +39,7 @@ function market(){
  const {n,content}=choices();
  return `<section class="hero"><div class="hero-text"><p class="date">${icon("leaf",17)}${md(now())} · ${["周日","周一","周二","周三","周四","周五","周六"][new Date(now()+28800000).getUTCDay()]}</p>
  <h1>趁新鲜，<span>别浪费。</span></h1>
- <p>预订校园当日余餐，<span class="tagline">到店付款领取。</span></p>
+ <p>预订校园当日余餐，<span class="tagline">线上支付，到店领取。</span></p>
  </div><img src="/assets/hero.svg" alt=""></section>
  ${agenda()}${policy()}
  <div class="market-head"><h2>今日余餐<span id="total">${n}</span></h2><div class="filters">
@@ -66,13 +67,18 @@ function bookingRow(o){
  <h3><button data-action="detail" data-id="${b.id}">${esc(b.title)} ${icon("arrow",15)}</button></h3>
  <p class="sub">${icon("clock",16)}${slot(b,now())}</p>
  <p class="sub">${icon("pin",16)}${esc(b.location)}</p>
- <p class="sub">订单 #${o.id} · 到店支付 ¥${money(b.priceCents)}</p></div>
- <div class="line-right">${detail}${timeNote}<div class="row">${cancel}${offered&&!block()?btn("确认递补","confirm","solid compact",o.id):""}</div></div></article>`;
+ <p class="sub">订单 #${o.id} · ${payment(o,b)}</p></div>
+ <div class="line-right">${detail}${timeNote}<div class="row">${cancel}${offered&&!block()?btn("确认并支付","confirm","solid compact",o.id):""}</div></div></article>`;
+}
+function payment(o,b){
+ if(o.paidCents!=null)return `已支付 ¥${money(o.paidCents)}${o.refundedCents!=null?` · 已退款 ¥${money(o.refundedCents)}`:""}`;
+ if(o.status==="WAITING"||o.status==="OFFERED")return `确认后支付 ¥${money(b.priceCents)}`;
+ return o.status==="CANCELLED"||o.status==="EXPIRED"?"未支付":`到店支付 ¥${money(b.priceCents)}`;
 }
 function mine(){
  const current=currentOrders().map(task=>task.o),past=s.data.bookings.filter(o=>!active(o));
  const view=s.history?past:current;
- return title("我的预订","到店后请向商家出示取餐码，付款后完成核销。",link("浏览余餐","market","soft"))+policy()+
+ return title("我的预订","到店后请向商家出示取餐码，完成核销。",link("浏览余餐","market","soft"))+policy()+
  `<div class="tabs gap">${btn(`进行中 ${current.length}`,"current",!s.history?"chosen":"")}${btn(`历史记录 ${past.length}`,"history",s.history?"chosen":"")}</div>`+
  (view.length?view.map(bookingRow).join(""):empty(s.history?"暂无历史订单":"暂无进行中的预订","预订、候补和取餐进度都能在这里查看。",link("去看看余餐","market","solid")));
 }
@@ -122,7 +128,7 @@ function edit(){
  return b&&!b.hidden&&!b.relisted&&ms(b.withdrawnAt?b.pickupEnd:b.closeAt)>now()?batchForm(b):empty("该批次无法编辑","只有开放预订或取餐时段未结束的下架批次可以编辑。",link("返回批次","shop","solid"));
 }
 function redeem(){
- return title("取餐核销",s.data.user.storeName)+`<div class="panel redeem"><div class="seal">${icon("scan",32)}</div><h2>核对到店取餐码</h2><p>核对学生订单并收到餐费后，再确认核销。</p><form class="form" id="redeem"><input aria-label="8 位取餐码" name="pickupCode" autocomplete="off" inputmode="numeric" placeholder="8 位取餐码" required pattern="[0-9]{8}" minlength="8" maxlength="8"><button class="btn solid">确认已收款并核销</button></form><div id="redeem-result" aria-live="polite"></div></div>`;
+ return title("取餐核销",s.data.user.storeName)+`<div class="panel redeem"><div class="seal">${icon("scan",32)}</div><h2>核对到店取餐码</h2><p>核对学生订单后再确认核销，在线订单无需另行收款。</p><form class="form" id="redeem"><input aria-label="8 位取餐码" name="pickupCode" autocomplete="off" inputmode="numeric" placeholder="8 位取餐码" required pattern="[0-9]{8}" minlength="8" maxlength="8"><button class="btn solid">确认核销</button></form><div id="redeem-result" aria-live="polite"></div></div>`;
 }
 function admin(){
  const a=s.data.stats;

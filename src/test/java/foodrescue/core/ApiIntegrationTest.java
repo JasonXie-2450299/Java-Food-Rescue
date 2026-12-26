@@ -48,6 +48,8 @@ class ApiIntegrationTest {
         }
         Browser login(String name) throws Exception {
             send("login",Map.of("username",name,"password","Rescue123"),200);
+            if ("STUDENT".equals(state().at("/user/role").asText()) && state().at("/user/balanceCents").asInt()<5000)
+                send("wallet/topup",Map.of("amountCents",5000),200);
             return this;
         }
     }

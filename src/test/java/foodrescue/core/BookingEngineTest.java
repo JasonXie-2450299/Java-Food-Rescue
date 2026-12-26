@@ -203,7 +203,6 @@ class BookingEngineTest {
         assertEquals(T.plusSeconds(480), row(b, batchId).offerUntil);
         assertEquals("WAITING", row(c, batchId).status);
         reject(409, "SOLD_OUT", () -> engine.reserve(d, batchId));
-        reject(409, "ALREADY_PARTICIPATED", () -> engine.waitlist(a, batchId));
 
         // No scheduler tick: the rejected request must commit the time-driven reassignment.
         clock.now = T.plusSeconds(480);
@@ -462,6 +461,47 @@ class BookingEngineTest {
         });
     }
 
+    @Test
+    void walletPaysOnBookingAndRefundsOnCancellationAndWithdrawal() {
+        long batchId = standardBatch(north);
+        tx.executeWithoutResult(status -> em.find(Account.class, a).balanceCents = 0);
+        reject(409, "INSUFFICIENT_BALANCE", () -> engine.reserve(a, batchId));
+        reject(400, "INVALID_AMOUNT", () -> engine.topUp(a, 50));
+        engine.topUp(a, 1000);
+        engine.reserve(a, batchId);
+        engine.reserve(a, batchId);
+        tx.executeWithoutResult(status -> assertEquals(310, em.find(Account.class, a).balanceCents));
+        long id = tx.execute(status -> row(a, batchId).id);
+        engine.cancel(a, id);
+        engine.cancel(a, id);
+        tx.executeWithoutResult(status -> assertEquals(1000, em.find(Account.class, a).balanceCents));
+
+        long other = standardBatch(north);
+        engine.reserve(a, other);
+        engine.withdraw(baker, other);
+        tx.executeWithoutResult(status -> assertEquals(1000, em.find(Account.class, a).balanceCents));
+    }
+
+    @Test
+    void cancelledStudentsCanBookAgainAndRejoinAtTheBackOfTheQueue() {
+        long batchId = standardBatch(north);
+        engine.reserve(a, batchId);
+        Booking first = tx.execute(status -> row(a, batchId));
+        engine.cancel(a, first.id);
+        engine.reserve(a, batchId);
+        Booking again = tx.execute(status -> row(a, batchId));
+        assertEquals(first.id, again.id);
+        assertEquals("RESERVED", again.status);
+        assertNotEquals(first.pickupCode, again.pickupCode);
+        tx.executeWithoutResult(status -> assertEquals(100_000 - 690, em.find(Account.class, a).balanceCents));
+
+        engine.waitlist(b, batchId);
+        engine.waitlist(c, batchId);
+        engine.cancel(b, tx.execute(status -> row(b, batchId)).id);
+        engine.waitlist(b, batchId);
+        tx.executeWithoutResult(status -> assertTrue(row(b, batchId).queueNo > row(c, batchId).queueNo));
+    }
+
     private long store(String name) {
         Store store = new Store();
         store.name = name;
@@ -476,6 +516,7 @@ class BookingEngineTest {
         user.storeId = storeId;
         user.role = storeId == null ? "STUDENT" : "MERCHANT";
         user.passwordHash = "unused-in-service-tests";
+        user.balanceCents = 100_000;
         em.persist(user);
         return user.id;
     }

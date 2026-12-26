@@ -38,6 +38,7 @@ public class BookingEngine {
     private static final String WAITING = "WAITING", OFFERED = "OFFERED", RESERVED = "RESERVED",
             PICKED_UP = "PICKED_UP", CANCELLED = "CANCELLED", EXPIRED = "EXPIRED", NO_SHOW = "NO_SHOW";
     private static final Duration OFFER_DURATION = Duration.ofMinutes(5);
+    private static final int MAX_TOPUP_CENTS = 50_000, MAX_BALANCE_CENTS = 200_000;
     private static final DateTimeFormatter LOCAL_TIME = DateTimeFormatter
             .ofPattern("yyyy-MM-dd HH:mm:ss").withZone(ZoneId.of("Asia/Shanghai"));
 
@@ -61,6 +62,19 @@ public class BookingEngine {
         reminders.issueDue(round.now);
     }
 
+    public void topUp(long userId, int amountCents) {
+        Round round = begin();
+        Account student = requireRole(userId, "STUDENT");
+        em.refresh(student);
+        if (amountCents < 100 || amountCents > MAX_TOPUP_CENTS) {
+            throw new RuleViolation(400, "INVALID_AMOUNT", "单次充值金额为 ¥1 至 ¥500。");
+        }
+        if (student.balanceCents + amountCents > MAX_BALANCE_CENTS) {
+            throw conflict("BALANCE_LIMIT", "钱包余额最多为 ¥2000。");
+        }
+        round.record(student, null, "TOPUP", "钱包充值", amountCents);
+    }
+
     public void reserve(long userId, long batchId) {
         apply(userId, batchId, false);
     }
@@ -82,14 +96,19 @@ public class BookingEngine {
         round.requireEligible(userId);
         round.requireOpen(batch);
         List<Booking> rows = round.rows(batchId);
+        Booking previous = null;
         for (Booking row : rows) {
             if (row.studentId != userId) {
+                continue;
+            }
+            if (CANCELLED.equals(row.status)) {
+                previous = row;
                 continue;
             }
             // A repeat request must not change the original queue position or pickup code.
             if (joinQueue && row.fromWaitlist && active(row)) return;
             if (!joinQueue && RESERVED.equals(row.status)) return;
-            throw conflict("ALREADY_PARTICIPATED", "每人每批只能参与一次，请查看我的预订。");
+            throw conflict("ALREADY_PARTICIPATED", "你已参与过该批次，请查看我的预订。");
         }
         int free = round.remaining(batch);
         if (joinQueue && free > 0) {
@@ -99,19 +118,28 @@ public class BookingEngine {
             throw conflict("SOLD_OUT", "本批次已售罄，可以选择加入候补。");
         }
 
-        Booking row = new Booking();
+        if (!joinQueue) round.requireFunds(userId, batch.priceCents);
+
+        Booking row = previous == null ? new Booking() : previous;
         row.studentId = userId;
         row.batchId = batchId;
         row.createdAt = row.updatedAt = round.now;
         row.fromWaitlist = joinQueue;
         row.status = joinQueue ? WAITING : RESERVED;
+        row.queueNo = null;
+        row.pickupCode = null;
+        row.offerUntil = null;
+        row.reason = null;
+        row.paidCents = null;
+        row.refundedCents = null;
         if (joinQueue) {
             row.queueNo = rows.stream().map(b -> b.queueNo).filter(Objects::nonNull)
                     .mapToLong(Long::longValue).max().orElse(0) + 1;
         } else {
             row.pickupCode = newPickupCode();
         }
-        em.persist(row);
+        if (previous == null) em.persist(row);
+        if (!joinQueue) round.charge(row, batch);
         round.log(row, joinQueue ? "已加入候补，排队序号为 " + row.queueNo + "。"
                 : "预订成功，请在取餐时段到店领取。");
     }
@@ -242,11 +270,14 @@ public class BookingEngine {
         if (!OFFERED.equals(row.status)) {
             throw conflict("OFFER_UNAVAILABLE", "当前没有可确认的递补资格。");
         }
+        Batch batch = round.batch(row.batchId);
+        round.requireFunds(userId, batch.priceCents);
         row.pickupCode = newPickupCode();
+        round.charge(row, batch);
         round.transition(row, RESERVED, null, "递补已确认，请在取餐时段到店领取。");
     }
 
-    public record Receipt(boolean ok, String title, int priceCents) {}
+    public record Receipt(boolean ok, String title, int priceCents, boolean paid) {}
 
     public Receipt redeem(long userId, String pickupCode) {
         Round round = begin();
@@ -281,7 +312,7 @@ public class BookingEngine {
         }
         em.refresh(row); // bulk JPQL bypasses the persistence context
         round.log(row, "已到店领取，取餐码已核销。");
-        return new Receipt(true,batch.title,batch.priceCents);
+        return new Receipt(true,batch.title,batch.priceCents,row.paidCents != null);
     }
 
     private Account requireRole(long userId, String role) {
@@ -477,7 +508,40 @@ public class BookingEngine {
             }
         }
 
+        void requireFunds(long userId, int cents) {
+            Account student = em.find(Account.class, userId);
+            em.refresh(student);
+            if (student.balanceCents < cents) {
+                throw conflict("INSUFFICIENT_BALANCE", "钱包余额不足，请先充值。");
+            }
+        }
+
+        void charge(Booking row, Batch batch) {
+            row.paidCents = batch.priceCents;
+            record(em.find(Account.class, row.studentId), row.id, "PAYMENT", batch.title, -batch.priceCents);
+        }
+
+        void record(Account student, Long bookingId, String type, String title, int cents) {
+            student.balanceCents += cents;
+            WalletEntry entry = new WalletEntry();
+            entry.studentId = student.id;
+            entry.bookingId = bookingId;
+            entry.type = type;
+            entry.title = title;
+            entry.amountCents = cents;
+            entry.balanceCents = student.balanceCents;
+            entry.createdAt = now;
+            em.persist(entry);
+        }
+
         void transition(Booking row, String status, String reason, String detail) {
+            if (CANCELLED.equals(status) && row.paidCents != null && row.refundedCents == null) {
+                Account student = em.find(Account.class, row.studentId);
+                em.refresh(student);
+                row.refundedCents = row.paidCents;
+                record(student, row.id, "REFUND", batch(row.batchId).title, row.refundedCents);
+                detail += "款项已退回钱包。";
+            }
             row.status = status;
             row.updatedAt = now;
             row.reason = reason;

@@ -131,3 +131,5 @@ body.busy{cursor:wait}
 .btn.back-arrow{color:#165940;background:#fff;border-color:#165940;width:42px;height:42px;padding:0;align-items:center}
 .btn.back-arrow:hover{color:#fff;background:#165940}
 .box-card.sold .photo img{filter:grayscale(.85);opacity:.55}
+.clock.wallet{color:var(--pine);background:var(--mist)}.clock.wallet:hover{background:#e3ebe1}
+.ledger{list-style:none;padding:0;margin:18px 0 0;max-height:220px;overflow:auto}.ledger li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;border-top:1px solid #e3ebe1}.ledger small{display:block;color:#6b7f73}.ledger b.in{color:var(--pine)}.ledger b.out{color:#b45309}
