@@ -1,4 +1,4 @@
-import {t,labels,isEnglish} from "./i18n.js?v=lang1";
+import {t,labels,isEnglish} from "./i18n.js?v=jiading1";
 
 const paths={
   all:"M4 3h5a1 1 0 011 1v5a1 1 0 01-1 1H4a1 1 0 01-1-1V4a1 1 0 011-1Zm11 0h5a1 1 0 011 1v5a1 1 0 01-1 1h-5a1 1 0 01-1-1V4a1 1 0 011-1ZM4 14h5a1 1 0 011 1v5a1 1 0 01-1 1H4a1 1 0 01-1-1v-5a1 1 0 011-1Zm11 0h5a1 1 0 011 1v5a1 1 0 01-1 1h-5a1 1 0 01-1-1v-5a1 1 0 011-1Z",
@@ -38,8 +38,23 @@ export const chineseTypes={bread:"烘焙",meal:"简餐",coffee:"饮品",fruit:"�
 export const englishTypes={bread:"Bakery",meal:"Meals",coffee:"Drinks",fruit:"Fruit",dessert:"Sweets",salad:"Salads"};
 const types=labels(Object.fromEntries(Object.keys(chineseTypes).map(k=>[k,[chineseTypes[k],englishTypes[k]]])));
 const roleLabel=labels({STUDENT:["学生","Student"],MERCHANT:["商家","Merchant"],ADMIN:["管理员","Admin"]});
-const accounts=[["lin","小林","学生"],["zhou","小周","学生"],["chen","小陈","未取示例"],["li","小李","冷却示例"],["bakery","校园面包房","商家"],["cafe","南门咖啡店","商家"],["admin","管理员","运营"]];
-const pic=key=>`/assets/${Object.hasOwn(types,key)?key:"bread"}.webp`;
+const accounts=[["lin","小林","学生"],["zhou","小周","学生"],["chen","小陈","未取示例"],["li","小李","冷却示例"],
+ ["bakery","春禾苑西点部","商家"],
+ ["cafe","艺嘉楼咖啡厅","商家"],
+ ["demo.jiyi","悦享济忆屋","商家"],
+ ["demo.qiugu","秋谷苑","商家"],
+ ["demo.xiashu","夏菽苑","商家"],
+ ["admin","管理员","运营"]];
+// A custom or renamed listing falls back to its category image.
+const dishPhotos=new Map([
+ ["海盐卷与黄油可颂","ji-pretzel"],
+ ["桂花拿铁与司康","ji-latte"],
+ ["香菇滑鸡煲仔饭","qiu-claypot"],
+ ["葱油拌面配素鸡","qiu-noodles"],
+ ["油泼鸡饭","xia-chicken"],
+ ["番茄鸡蛋炒饭","xia-rice"]
+]);
+const pic=(key,title)=>`./assets/${dishPhotos.get(title)??(Object.hasOwn(types,key)?key:"bread")}.webp`;
 const money=cents=>(Number(cents)/100).toFixed(2);
 const ms=v=>new Date(v).getTime();
 const local=v=>new Date(ms(v)+8*3600000).toISOString().slice(0,16);
@@ -60,7 +75,7 @@ const metrics=data=>`<div class="metrics">${data.map(([key,value,unit])=>`<div><
 const rate=(part,total)=>total?Math.round(1000*part/total)/10+"%":"—";
 const actions=items=>items.map(([text,key,style,id])=>btn(text,key,style,id)).join("");
 
-const s={data:null,page:"market",sync:0,q:"",category:"all",fast:false,order:"default",history:false,eventFilter:"",shopAll:true,ended:false,selecting:false,picked:new Set(),range:"today",salesOpen:false};
+const s={data:null,page:"market",sync:0,q:"",category:"all",storeId:"",fast:false,order:"default",history:false,eventFilter:"",shopAll:true,ended:false,selecting:false,picked:new Set(),range:"today",salesOpen:false};
 const now=()=>ms(s.data.now)+Date.now()-s.sync;
 const batch=id=>s.byId.get(Number(id));
 const active=o=>["WAITING","RESERVED","OFFERED"].includes(o.status);

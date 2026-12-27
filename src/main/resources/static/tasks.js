@@ -1,5 +1,5 @@
-import {active,batch,block,btn,esc,exact,icon,ms,now,pic,s,slot,stamp,states} from "./helpers.js?v=lang1";
-import {t,localize} from "./i18n.js?v=lang1";
+import {active,batch,block,btn,esc,exact,icon,ms,now,pic,s,slot,stamp,states} from "./helpers.js?v=jiading1";
+import {t,localize} from "./i18n.js?v=jiading1";
 
 const dataText=value=>esc(localize(value));
 
@@ -49,7 +49,7 @@ export function agenda(){
   const pass=o.pickupCode&&(ready||status==="RESERVED");
   const orderLink=btn((offer?t("查看递补","View offer"):t("查看预订","View order"))+icon("arrow",15),"order",pass?"compact agenda-link":"compact agenda-cta",o.id);
   return `<aside class="agenda ${offer?"attention":""}" aria-label="${t("最近待办","Next action")}">
-    <img alt="" src="${pic(b.category)}"><div class="task-copy">
+    <img alt="" src="${pic(b.category,b.title)}"><div class="task-copy">
     <div class="task-caption">${icon(offer?"bell":"clock",15)}${caption}${tasks.length>1?`<span>${t(`共 ${tasks.length} 笔进行中`,`${tasks.length} active orders`)}</span>`:""}</div>
     <h1>${dataText(b.title)}</h1><p>${info}</p></div>
     <div class="task-actions">${orderLink}${pass?btn(icon("scan",19)+t("出示取餐码","Show code"),"ticket","compact agenda-cta",o.id):""}</div></aside>`;
@@ -81,7 +81,7 @@ export function evidenceBody(){
         `These orders count toward your limit for the past ${policy.windowDays} days. After ${policy.limit} missed pickups, bookings pause for ${policy.cooldownDays} days.`);
   const rows=ids.map(id=>{
     const o=bookings.find(o=>o.id===id), b=batch(o.batchId);
-    return `<li><button data-action="order" data-id="${id}"><img src="${pic(b.category)}" alt="">
+    return `<li><button data-action="order" data-id="${id}"><img src="${pic(b.category,b.title)}" alt="">
       <span><b>${dataText(b.title)}</b><small>${dataText(b.storeName)} · #${id}</small>
       <small>${t("截止","Pickup ended")} ${exact(b.pickupEnd)}</small></span>${icon("arrow",16)}</button></li>`;
   }).join("");

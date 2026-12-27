@@ -53,7 +53,7 @@ class PickupRemindersTest {
         assertEquals(booking.id, event.bookingId);
         assertEquals(booking.studentId, event.studentId);
         assertTrue(event.detail.contains(batch.title));
-        assertTrue(event.detail.contains("校园面包房"));
+        assertTrue(event.detail.contains("春禾苑西点部"));
         String deadline = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
                 .withZone(ZoneId.of("Asia/Shanghai")).format(batch.pickupEnd);
         assertTrue(event.detail.contains("北京时间 " + deadline));

@@ -1,5 +1,5 @@
-@import url("panels.css?v=lang1");
-@import url("tasks.css?v=lang1");
+@import url("panels.css?v=jiading1");
+@import url("tasks.css?v=jiading1");
 
 *{box-sizing:border-box}
 :root{
@@ -392,8 +392,11 @@ nav [aria-current]::after{content:"";height:3px;position:absolute;left:3px;right
   .market-title{gap:5px}#clearFilters{padding-inline:4px}
   .only{min-height:34px}
   #total{min-width:23px;height:23px;font-size:13px}
+  .filters{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:8px}
+  .filters .search{grid-column:1/-1}
+  .filters .sort,.filters .sort select{min-width:0}
   .search{padding-inline:10px;gap:6px}.search input,.sort select{font-size:13px}
-  .sort select{padding-inline:30px;max-width:153px}
+  .sort select{padding-inline:30px}
   .sort svg{left:9px}.sort svg:last-of-type{left:auto;right:9px}
   .categories{display:grid;width:100%;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
   .tabs button{padding:7px 12px;font-size:13px}
@@ -438,7 +441,7 @@ nav [aria-current]::after{content:"";height:3px;position:absolute;left:3px;right
   .tools .btn{padding-inline:10px}
   .hero img{width:54%;object-position:60% center}
   .hero h1{font-size:clamp(18px,5.5vw,21px)}
-  .sort select{max-width:123px}.search svg{width:16px}
+  .search svg{width:16px}
 }
 @media(max-width:372px){
   #salesDetails+.metrics{padding:12px 9px;gap:3px}
@@ -493,11 +496,11 @@ html:lang(en) .details dt{max-width:9em}
   html:lang(en) .toolbar:has(.quota) nav{font-size:14px}
 }
 @media(min-width:761px) and (max-width:1050px){
-  html:lang(en) .market-controls{grid-template-areas:"title only" "filters filters" "categories categories"}
-  html:lang(en) .filters{justify-self:stretch}
-  html:lang(en) .search{flex:1}
-  html:lang(en) .search input{width:100%}
-  html:lang(en) .categories{max-width:100%}
+  .market-controls{grid-template-areas:"title only" "filters filters" "categories categories"}
+  .filters{justify-self:stretch}
+  .search{flex:1;min-width:0}
+  .search input{width:100%}
+  .categories{max-width:100%}
   html:lang(en) .categories button{padding-inline:10px}
 }
 @media(max-width:960px){
@@ -513,7 +516,7 @@ html:lang(en) .details dt{max-width:9em}
   html:lang(en) .market-controls .only{font-size:12px;gap:5px}
   html:lang(en) .market-controls{column-gap:6px}
   html:lang(en) .categories button{padding-inline:9px}
-  html:lang(en) .sort select{max-width:148px}
+  html:lang(en) .sort:not(.store-filter) select{max-width:148px}
   html:lang(en) .task-actions .btn{white-space:nowrap}
 }
 @media(max-width:600px){
@@ -528,7 +531,7 @@ html:lang(en) .details dt{max-width:9em}
   html:lang(en) .hero .tagline{max-width:44vw;font-size:12px;line-height:1.35}
   html:lang(en) .categories{gap:3px}
   html:lang(en) .categories button{padding:7px 0;font-size:clamp(10px,2.9vw,12px);letter-spacing:-.02em}
-  html:lang(en) .sort select{max-width:130px;padding-inline:30px 24px}
+  html:lang(en) .filters .sort select{padding-inline:30px 24px;max-width:none}
   html:lang(en) .market-controls h2{font-size:clamp(16px,4.6vw,20px)}
   html:lang(en) #clearFilters{font-size:12px}
   html:lang(en) .store-stats td[data-label]::before{font-size:11px}
@@ -543,7 +546,6 @@ html:lang(en) .details dt{max-width:9em}
   .toolbar .tools .switch,.toolbar .tools .clock:first-child{min-width:30px}
   .toolbar .brand{font-size:17px;gap:4px}
   html:lang(en) .market-controls{grid-template-columns:1fr auto}
-  html:lang(en) .sort select{max-width:123px}
 }
 @media(max-width:419px){
   .toolbar .clock:first-child time{display:none}
@@ -570,6 +572,5 @@ html:lang(en) .details dt{max-width:9em}
   .toolbar .brand>span{display:none}
   .toolbar:has(.profile) .tools .clock:first-child time{display:none}
   .toolbar .utilities,.toolbar .tools{flex:1;justify-content:space-evenly}
-  html:lang(en) .sort select{max-width:110px}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}

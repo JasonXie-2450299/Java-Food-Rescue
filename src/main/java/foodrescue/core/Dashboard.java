@@ -71,13 +71,9 @@ public class Dashboard {
     public Page load(Long userId,String token) {
         Instant now=clock.instant();
         Account user=userId==null ? null : accounts.findById(userId).orElse(null);
-        Map<Long,Store> stores=em.createQuery("select s from Store s order by s.id",Store.class)
-            .getResultStream().collect(Collectors.toMap(s->s.id,Function.identity(),(a,b)->a,LinkedHashMap::new));
         boolean merchant=user!=null && "MERCHANT".equals(user.role);
         boolean student=user!=null && "STUDENT".equals(user.role);
         boolean admin=user!=null && "ADMIN".equals(user.role);
-        UserView view=user==null ? null : new UserView(user.id,user.username,user.name,user.role,
-                user.storeId,merchant?stores.get(user.storeId).name:null,user.balanceCents);
 
         List<Batch> rows;
         if (admin) rows=batches.findAllByOrderByIdAsc();
@@ -89,6 +85,12 @@ public class Dashboard {
                 """,Batch.class).setParameter("now",now).setParameter("student",userId).getResultList();
         else rows=em.createQuery("select b from Batch b where b.closeAt > :now and b.withdrawnAt is null and (b.openAt is null or b.openAt <= :now) order by b.id",Batch.class)
                 .setParameter("now",now).getResultList();
+        // A first request can overlap the commit that adds stores and batches.
+        // Read the parent stores after the listings so every visible batch has a shop.
+        Map<Long,Store> stores=em.createQuery("select s from Store s order by s.id",Store.class)
+            .getResultStream().collect(Collectors.toMap(s->s.id,Function.identity(),(a,b)->a,LinkedHashMap::new));
+        UserView view=user==null ? null : new UserView(user.id,user.username,user.name,user.role,
+                user.storeId,merchant?stores.get(user.storeId).name:null,user.balanceCents);
         Map<Long,Count> counts=countsFor(rows);
         List<BatchView> cards=new ArrayList<>();
         Map<Long,Instant> ends=new HashMap<>();

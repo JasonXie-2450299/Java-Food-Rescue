@@ -1,9 +1,9 @@
-import {t,localize,toggleLanguage} from "./i18n.js?v=lang1";
-import {icon,esc,types,roleLabel,accounts,pic,money,ms,local,md,hm,stamp,today,slot,hint,empty,label,btn,link,title,metrics,rate,s,now,batch,active,own,refundRate,role,home,states,price,block,policy,gallery,noAllergen} from "./helpers.js?v=lang1";
+import {t,localize,toggleLanguage} from "./i18n.js?v=jiading1";
+import {icon,esc,types,roleLabel,accounts,pic,money,ms,local,md,hm,stamp,today,slot,hint,empty,label,btn,link,title,metrics,rate,s,now,batch,active,own,refundRate,role,home,states,price,block,policy,gallery,noAllergen} from "./helpers.js?v=jiading1";
 
-import {toolbar,views,choices} from "./views.js?v=lang1";
-import * as M from "./modals.js?v=lang1";
-import {evidenceBody,phase,pickupPass} from "./tasks.js?v=lang1";
+import {toolbar,views,choices} from "./views.js?v=jiading1";
+import * as M from "./modals.js?v=jiading1";
+import {evidenceBody,phase,pickupPass} from "./tasks.js?v=jiading1";
 
 const $=id=>document.getElementById(id);
 const dialog=$("dialog"),main=$("main");
@@ -170,7 +170,7 @@ async function api(path,body){
   opts.body=JSON.stringify(body);
  }
  let res;
- try{res=await fetch("/api/"+path,opts)}catch{throw new Error(t("服务暂不可用，请检查网络后重试。","Service unavailable. Check your connection and try again."))}
+ try{res=await fetch("./api/"+path,opts)}catch{throw new Error(t("服务暂不可用，请检查网络后重试。","Service unavailable. Check your connection and try again."))}
  const payload=await res.json().catch(()=>null);
  if(!res.ok)throw new Error(localize(payload?.message)||t("请求未成功，请刷新页面重试。","Request failed. Please refresh and try again."));
  if(body===undefined&&!payload?.now)throw new Error(t("暂时无法获取数据，请稍后重试。","Data is unavailable. Please try again shortly."));
@@ -205,7 +205,7 @@ async function refresh(force=false){
  s.mine=new Map(data.bookings.map(o=>[o.batchId,o]));
  scheduleBoundary(ms(data.now));
  if(session){
-   Object.assign(s,{history:false,shopAll:true,selecting:false,eventFilter:"",salesOpen:false,range:"today",q:"",category:"all",fast:false,order:"default"});
+   Object.assign(s,{history:false,shopAll:true,selecting:false,eventFilter:"",salesOpen:false,range:"today",q:"",category:"all",storeId:"",fast:false,order:"default"});
    if(!force){desired="";requestedBatch=null}
    route(home());
    return;
@@ -275,7 +275,7 @@ function openWallet(batchId,offerId="",credited=false){
 const handlers={
  language:switchLanguage,
  cat(id){s.category=id;document.querySelectorAll("[data-action=cat]").forEach(e=>e.setAttribute("aria-pressed",String(e.dataset.id===id)));list()},
- clear(){Object.assign(s,{category:"all",q:"",fast:false,order:"default"});show()},
+ clear(){Object.assign(s,{category:"all",storeId:"",q:"",fast:false,order:"default"});show()},
  detail(id,credited=false){
   const render=()=>batch(id)?M.details(batch(id),credited):null;
   if(batch(id))modal(render(),render);
@@ -457,6 +457,7 @@ document.addEventListener("change",e=>{
   other.hidden=other.disabled=!open;other.required=open;
  }
  if(e.target.dataset.pick){const id=Number(e.target.dataset.pick);e.target.checked?s.picked.add(id):s.picked.delete(id);show()}
+ if(e.target.id==="storeFilter"){s.storeId=e.target.value;list()}
  if(e.target.id==="sort"){s.order=e.target.value;list()}
  if(e.target.id==="available"){s.fast=e.target.checked;list()}
  if(e.target.id==="eventFilter"){s.eventFilter=e.target.value;show()}

@@ -53,27 +53,34 @@ def round_trip(directory, expected=None):
                 raise TimeoutError("Server did not start")
             post("login", {"username": "lin", "password": "Rescue123"})
             if expected is None:
-                bid = state()["batches"][0]["id"]
+                menu = state()["batches"]
+                assert len(menu) == 12
+                assert len({b["storeId"] for b in menu}) == 5
+                bid = next(b["id"] for b in menu if b["title"] == "晚间面包盲盒")
+                post("wallet/topup", {"amountCents": 1000})
                 post(f"batches/{bid}/reserve", {})
                 post("demo/advance", {"minutes": 30})
             for _ in range(80):
-                if len(state()["notifications"]) >= 2:
+                if len(state()["notifications"]) >= 3:
                     break
                 time.sleep(.25)
             s = state()
             assert len(s["bookings"]) == 1
-            assert sorted(n["type"] for n in s["notifications"]) == ["PICKUP_REMINDER","RESERVED"]
+            assert sorted(n["type"] for n in s["notifications"]) == ["PICKUP_REMINDER", "RESERVED", "TOPUP"]
+            assert s["user"]["balanceCents"] == 310
             row = s["bookings"][0]
             assert row["status"] == "RESERVED" and len(row["pickupCode"]) == 8
-            assert all(n["bookingId"] == row["id"] for n in s["notifications"])
-            signature = (row["id"], row["pickupCode"], sorted(n["id"] for n in s["notifications"]))
+            assert all(n["bookingId"] == (None if n["type"] == "TOPUP" else row["id"])
+                       for n in s["notifications"])
+            assert len(s["batches"]) == 12
+            catalog = sorted((b["id"], b["storeId"], b["title"]) for b in s["batches"])
+            signature = (row["id"], row["pickupCode"], sorted(n["id"] for n in s["notifications"]), catalog)
             if expected is not None:
                 assert expected == signature
-                assert s["batches"][0]["available"] == 0
-                assert len(s["batches"]) == 6
+                assert next(b for b in s["batches"] if b["id"] == row["batchId"])["available"] == 0
                 post("demo/advance", {"minutes": 1})
             time.sleep(1)
-            assert len(state()["notifications"]) == 2
+            assert len(state()["notifications"]) == 3
             return signature
         finally:
             app.terminate()

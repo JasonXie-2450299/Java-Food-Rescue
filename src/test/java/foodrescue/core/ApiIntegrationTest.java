@@ -13,6 +13,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.Duration;
 import java.util.Map;
+import java.util.Set;
 
 import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.*;
@@ -25,6 +26,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 })
 @AutoConfigureMockMvc
 class ApiIntegrationTest {
+    private static final int OPEN_BATCHES=12;
     @Autowired MockMvc http;
     @Autowired ObjectMapper json;
     @Autowired Outbox outbox;
@@ -124,18 +126,74 @@ class ApiIntegrationTest {
 
     @Test void guestSeesOpenBatchesAndStudentsKeepOnlyTheirOwnHistory() throws Exception {
         Browser guest=new Browser(),lin=new Browser().login("lin"),chen=new Browser().login("chen");
-        assertEquals(6,guest.state().get("batches").size());
-        assertEquals(6,lin.state().get("batches").size());
-        assertEquals(8,chen.state().get("batches").size());
+        assertEquals(OPEN_BATCHES,guest.state().get("batches").size());
+        assertEquals(OPEN_BATCHES,lin.state().get("batches").size());
+        assertEquals(OPEN_BATCHES+2,chen.state().get("batches").size());
         long id=guest.state().at("/batches/0/id").asLong();
         lin.send("batches/"+id+"/reserve",Map.of(),200);
         lin.send("demo/advance",Map.of("minutes",31),200);
-        assertEquals(5,guest.state().get("batches").size());
-        assertEquals(7,chen.state().get("batches").size());
+        assertEquals(OPEN_BATCHES-1,guest.state().get("batches").size());
+        assertEquals(OPEN_BATCHES-1+2,chen.state().get("batches").size());
         JsonNode snapshot=lin.state();
         assertEquals(id,snapshot.at("/batches/0/id").asLong());
         assertEquals(8,snapshot.at("/bookings/0/pickupCode").asText().length());
-        assertEquals(11,new Browser().login("admin").state().get("batches").size());
+        assertEquals(OPEN_BATCHES+5,new Browser().login("admin").state().get("batches").size());
+    }
+
+    @Test void upgradingTwoShopsOncePreservesExistingOrdersAndWallet() throws Exception {
+        Browser student=new Browser().login("lin");
+        var first=student.state().at("/batches/0");
+        student.send("batches/"+first.get("id").asLong()+"/reserve",Map.of(),200);
+        var before=student.state();
+
+        // Recreate the two-store installation in this test's disposable H2 database.
+        String extra="select store_id from accounts where username in ('demo.jiyi','demo.qiugu','demo.xiashu')";
+        jdbc.update("delete from food_batches where store_id in ("+extra+")");
+        jdbc.update("delete from stores where id in ("+extra+")");
+        jdbc.update("delete from accounts where username in ('demo.jiyi','demo.qiugu','demo.xiashu')");
+        jdbc.update("update stores set name='校园面包房',location='学苑路 · 一食堂东侧' where id=?",first.get("storeId").asLong());
+        jdbc.update("update accounts set name='校园面包房' where username='bakery'");
+        data.run(null);
+        data.run(null);
+
+        var after=student.state();
+        assertEquals(OPEN_BATCHES,after.get("batches").size());
+        assertEquals(5,jdbc.queryForObject("select count(*) from stores",Integer.class));
+        assertEquals(first.get("storeId"),after.at("/batches/0/storeId"));
+        assertEquals("春禾苑西点部",after.at("/batches/0/storeName").asText());
+        assertEquals("春禾苑西点部",new Browser().login("bakery").state().at("/user/name").asText());
+        assertEquals(before.get("bookings"),after.get("bookings"));
+        assertEquals(before.get("wallet"),after.get("wallet"));
+        assertEquals(before.at("/user/balanceCents"),after.at("/user/balanceCents"));
+    }
+
+    @Test void jiadingShopsHaveSeparateCatalogsAndMerchantAccounts() throws Exception {
+        var shops=Map.of("bakery","春禾苑西点部","cafe","艺嘉楼咖啡厅",
+                         "demo.jiyi","悦享济忆屋","demo.qiugu","秋谷苑","demo.xiashu","夏菽苑");
+        var menu=new Browser().state().get("batches");
+        assertEquals(OPEN_BATCHES,menu.size());
+        assertEquals(shops.size(),Set.copyOf(menu.findValuesAsText("storeId")).size());
+        assertEquals(Set.copyOf(shops.values()),Set.copyOf(menu.findValuesAsText("storeName")));
+        var dashboard=new Browser().login("admin").state().at("/stats/stores");
+        assertEquals(shops.size(),dashboard.size());
+        assertEquals(Set.copyOf(shops.values()),Set.copyOf(dashboard.findValuesAsText("storeName")));
+        for(var entry:shops.entrySet()){
+            var page=new Browser().login(entry.getKey()).state();
+            assertEquals("MERCHANT",page.at("/user/role").asText());
+            assertEquals(entry.getValue(),page.at("/user/storeName").asText());
+            var storeId=page.at("/user/storeId");
+            var catalog=page.get("batches");
+            for(JsonNode batch:catalog)assertEquals(storeId,batch.get("storeId"));
+            var ids=Set.copyOf(catalog.findValuesAsText("id"));
+            int listed=0;
+            for(JsonNode batch:menu)if(storeId.equals(batch.get("storeId"))){
+                listed++;
+                assertEquals(entry.getValue(),batch.get("storeName").asText());
+                assertTrue(batch.get("location").asText().contains("嘉定校区"));
+                assertTrue(ids.contains(batch.get("id").asText()));
+            }
+            assertTrue(listed>=2,entry.getKey());
+        }
     }
 
     @Test void rankIsPerBatchAndExcludesPromotedAndWithdrawnStudents() throws Exception {

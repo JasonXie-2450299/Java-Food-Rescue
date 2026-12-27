@@ -1,4 +1,4 @@
-import {translate} from "./translations.js?v=lang1";
+import {translate} from "./translations.js?v=jiading1";
 export {translate as translateEnglish};
 
 const preference = "foodrescue.language";

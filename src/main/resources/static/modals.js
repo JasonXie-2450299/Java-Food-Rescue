@@ -1,6 +1,6 @@
-import {icon,esc,types,roleLabel,accounts,pic,money,ms,md,hm,stamp,slot,hint,label,btn,s,now,active,own,role,states,price,block,policy,allergenTags} from "./helpers.js?v=lang1";
-import {phase,phaseNames} from "./tasks.js?v=lang1";
-import {t,localize} from "./i18n.js?v=lang1";
+import {icon,esc,types,roleLabel,accounts,pic,money,ms,md,hm,stamp,slot,hint,label,btn,s,now,active,own,role,states,price,block,policy,allergenTags} from "./helpers.js?v=jiading1";
+import {phase,phaseNames} from "./tasks.js?v=jiading1";
+import {t,localize} from "./i18n.js?v=jiading1";
 
 const dataText=value=>esc(localize(value));
 const shell=(heading,body,photo="")=>`${photo}<div class="dialog-body"><h2 id="dialogTitle">${esc(heading)}</h2><button class="x" aria-label="${t("关闭","Close")}" data-action="close">${icon("close",21)}</button>${body}</div>`;
@@ -18,7 +18,7 @@ function quick(){
    const display=localize(name);
    return `<button data-action="quick" data-id="${key}"><span class="avatar">${esc(display[0])}</span><div><strong>${esc(display)}</strong><small>${key} · ${dataText(note)}</small></div>${s.data.user?.username===key?label(t("当前","Current"),"green"):icon("arrow",16)}</button>`;
  }).join("");
- return shell(t("切换演示账号","Demo accounts"),`<p>${t("体验不同角色的预订、取餐和管理流程。","Try ordering, pickup and management with different roles.")}</p><div class="options">${options}</div>`);
+ return shell(t("切换演示账号","Demo accounts"),`<p>${t("同济大学嘉定校区场景演示，订单不发送至真实门店。","Jiading Campus demo. Orders are not sent to the actual shops.")}</p><div class="options">${options}</div>`);
 }
 function info(){
  const {limit,windowDays,cooldownDays}=s.data.policy;
@@ -71,7 +71,7 @@ function details(b,credited=false){
  <dt>${icon("info")}${t("过敏原","Allergens")}</dt><dd>${allergenTags(b.allergens)}</dd></dl>
  ${credited&&!booked?`<p class="wallet-success" role="status">${t("充值成功，尚未支付餐费。","Top-up complete. You still need to pay for your meal.")}</p>`:""}
  ${info}
- <div class="dialog-actions">${price(b)}${action}</div>`, `<figure class="dish-photo"><img class="cover" src="${pic(b.category)}" alt=""><figcaption>${t("图片为品类示意，实际餐品以门店为准","Sample photo. Actual meal may vary.")}</figcaption></figure>`);
+ <div class="dialog-actions">${price(b)}${action}</div>`, `<figure class="dish-photo"><img class="cover" src="${pic(b.category,b.title)}" alt=""><figcaption>${s.data.demo?t("课程演示 · 餐品、图片、价格和库存均为示例","Class demo · Sample meal, photo, price and stock"):t("图片为品类示意，实际餐品以门店为准","Sample photo. Actual meal may vary.")}</figcaption></figure>`);
 }
 function receipt(b){
  const o=own(b);

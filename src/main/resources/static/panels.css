@@ -116,7 +116,7 @@ dialog::backdrop{background:#0e281f73;backdrop-filter:blur(4px)}
 .options button{display:flex;align-items:center;gap:14px;text-align:left;border-radius:12px;padding:10px}
 .options button:hover{background:#f1f6f2}
 .options .avatar{width:38px;height:38px;border-radius:13px}
-.options button[data-id=bakery] .avatar,.options button[data-id=cafe] .avatar{background:var(--sand);color:var(--clay)}
+.options button:is([data-id=bakery],[data-id=cafe],[data-id^="demo."]) .avatar{background:var(--sand);color:var(--clay)}
 .options button[data-id=admin] .avatar{color:#ffdc67;background:#093f30}
 .options button>div{flex:1}
 .options small{display:block;color:var(--muted)}
