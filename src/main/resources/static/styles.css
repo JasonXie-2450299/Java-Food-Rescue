@@ -61,7 +61,7 @@ footer button:hover{text-decoration:underline}
 .tabs,.row{gap:9px}
 .tabs button{color:#526a5d;background:#eff2ec;padding:7px 18px;font-size:14px;border-radius:30px;white-space:nowrap}
 .tabs button:hover{background:#e3ebe1;color:var(--ink)}
-.tabs button[aria-pressed="true"],.tabs .chosen{background:var(--pine);color:white}
+.tabs button[aria-pressed="true"],.tabs button.chosen,.tabs button.chosen:hover{background:var(--pine);color:white}
 .only{gap:6px;font-size:14px;color:#526a5d;cursor:pointer;white-space:nowrap}
 .only input{margin:0;height:16px;width:16px;accent-color:var(--pine)}
 .products{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px}
@@ -96,6 +96,14 @@ footer button:hover{text-decoration:underline}
 .soft:hover{background:#d9eade}
 .ghost{background:#fff;border-color:#d4dfd5}
 .ghost:hover{background:#f2f6f0}
+.ghost.withdraw{color:#d97706;border-color:#d97706;background:#fef3c7}
+.ghost.withdraw:hover{color:#fff;background:#d97706}
+.ghost.remove{color:#e11d48;border-color:#e11d48;background:#fee2e2}
+.ghost.remove:hover{color:#fff;background:#e11d48}
+.btn.pop{transition:transform .15s,box-shadow .15s}
+.btn.pop:hover{transform:translateY(-2px);box-shadow:0 6px 14px #18392133}
+.btn.solid.danger.bright,.btn.solid.danger.bright:hover{background:#e11d48;color:#fff}
+.btn.solid.danger.amber,.btn.solid.danger.amber:hover{background:#d97706;color:#fff}
 .btn.link{padding:4px;font-size:14px}
 .btn.link:hover{text-decoration:underline}
 .btn.link.danger{color:var(--red);margin-top:22px}
@@ -117,3 +125,9 @@ body.busy{cursor:wait}
 @media(max-width:383px){.brand{font-size:17px}.brand img{width:26px;height:26px}.tools{gap:6px}.clock svg{display:none}.hero h1{font-size:22px}.hero img{right:-10%}.hero p:not(.date){font-size:11px}nav{gap:18px}.sort{padding:0 8px}.search input{font-size:12px}.sort select{max-width:160px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 @media(max-width:560px){.hero-text{width:100%}.hero .tagline{display:block}.hero p:not(.date){max-width:none;width:60%}.categories{width:100%;justify-content:space-between;gap:3px}.tabs.categories button{padding:7px clamp(5px,1.9vw,10px)}}
+.head-row{display:flex;align-items:center;gap:14px;margin:8px 0 22px max(0px,calc((100% - 900px) / 2 - 56px))}
+.head-row:not(:has(.back-arrow)){margin-left:max(0px,calc((100% - 900px) / 2))}
+.head-row .page-head{margin:0}
+.btn.back-arrow{color:#165940;background:#fff;border-color:#165940;width:42px;height:42px;padding:0;align-items:center}
+.btn.back-arrow:hover{color:#fff;background:#165940}
+.box-card.sold .photo img{filter:grayscale(.85);opacity:.55}

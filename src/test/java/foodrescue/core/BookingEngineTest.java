@@ -346,6 +346,122 @@ class BookingEngineTest {
         assertEquals(0L, events("OFFERED"));
     }
 
+    @Test
+    void onlyTheOwningStoreCanWithdrawAndStudentsAreNotPenalised() {
+        long batchId = standardBatch(north);
+        engine.reserve(a, batchId);
+        engine.waitlist(b, batchId);
+        reject(403, "WRONG_STORE", () -> engine.withdraw(barista, batchId));
+
+        engine.withdraw(baker, batchId);
+        engine.withdraw(baker, batchId);
+
+        tx.executeWithoutResult(status -> {
+            assertNotNull(em.find(Batch.class, batchId).withdrawnAt);
+            assertEquals("CANCELLED", row(a, batchId).status);
+            assertEquals("CANCELLED", row(b, batchId).status);
+            assertEquals(2, events("CANCELLED"));
+            assertEquals(0, events("OFFERED"));
+        });
+        reject(409, "BATCH_WITHDRAWN", () -> engine.reserve(c, batchId));
+
+        clock.now = T.plusSeconds(4000);
+        engine.sweep();
+        tx.executeWithoutResult(status -> assertEquals(0, events("NO_SHOW")));
+    }
+
+    @Test
+    void deletingHidesAFinishedBatchButKeepsItsOrders() {
+        long batchId = standardBatch(north);
+        engine.reserve(a, batchId);
+        reject(409, "BATCH_ACTIVE", () -> engine.hide(baker, batchId));
+
+        engine.withdraw(baker, batchId);
+        reject(403, "WRONG_STORE", () -> engine.hide(barista, batchId));
+        engine.hide(baker, batchId);
+
+        tx.executeWithoutResult(status -> {
+            assertNotNull(em.find(Batch.class, batchId).hiddenAt);
+            assertEquals("CANCELLED", row(a, batchId).status);
+        });
+    }
+
+    @Test
+    void editingLocksTheTermsOnceAStudentHasClaimedTheBatch() {
+        long batchId = standardBatch(north);
+        BatchForm renamed = new BatchForm("新名称", "bread", "新介绍", "小麦", 500, 1500, 1,
+                T.plusSeconds(1200), T.plusSeconds(1800), T.plusSeconds(3600));
+        reject(403, "WRONG_STORE", () -> engine.edit(barista, batchId, renamed));
+        engine.edit(baker, batchId, renamed);
+        engine.reserve(a, batchId);
+        engine.waitlist(b, batchId);
+
+        BatchForm cheaper = new BatchForm("新名称", "bread", "新介绍", "小麦", 400, 1500, 1,
+                T.plusSeconds(1200), T.plusSeconds(1800), T.plusSeconds(3600));
+        reject(409, "FIELDS_LOCKED", () -> engine.edit(baker, batchId, cheaper));
+        engine.edit(baker, batchId, new BatchForm("新名称", "bread", "更多面包", "小麦", 500, 1500, 2,
+                T.plusSeconds(1200), T.plusSeconds(1800), T.plusSeconds(3600)));
+
+        tx.executeWithoutResult(status -> {
+            assertEquals("更多面包", em.find(Batch.class, batchId).description);
+            assertEquals(500, em.find(Batch.class, batchId).priceCents);
+            assertEquals("OFFERED", row(b, batchId).status);
+        });
+    }
+
+    @Test
+    void relistingAWithdrawnBatchCreatesACleanListingOnce() {
+        long batchId = standardBatch(north);
+        BatchForm form = new BatchForm("重新上架", "bread", "面包", "小麦", 500, 1500, 1,
+                T.plusSeconds(1500), T.plusSeconds(1800), T.plusSeconds(3600));
+        engine.reserve(a, batchId);
+        reject(409, "CANNOT_RELIST", () -> engine.relist(baker, batchId, form));
+
+        engine.withdraw(baker, batchId);
+        reject(403, "WRONG_STORE", () -> engine.relist(barista, batchId, form));
+        long next = engine.relist(baker, batchId, form);
+        reject(409, "CANNOT_RELIST", () -> engine.relist(baker, batchId, form));
+        engine.reserve(a, next);
+
+        tx.executeWithoutResult(status -> {
+            assertNotNull(em.find(Batch.class, batchId).hiddenAt);
+            assertEquals("CANCELLED", row(a, batchId).status);
+            assertEquals("RESERVED", row(a, next).status);
+        });
+    }
+
+    @Test
+    void bookingIsRefusedUntilTheStartTime() {
+        long batchId = standardBatch(north);
+        engine.edit(baker, batchId, new BatchForm("当日面包", "bread", "面包", "小麦", 690, 1500, 1,
+                T.plusSeconds(1200), T.plusSeconds(1800), T.plusSeconds(3600), T.plusSeconds(600)));
+        reject(409, "BATCH_NOT_OPEN", () -> engine.reserve(a, batchId));
+        reject(409, "BATCH_NOT_OPEN", () -> engine.waitlist(a, batchId));
+
+        clock.now = T.plusSeconds(600);
+        engine.reserve(a, batchId);
+        tx.executeWithoutResult(status -> assertEquals("RESERVED", row(a, batchId).status));
+    }
+
+    @Test
+    void relistingKeepsTheOldListingWhenAnOrderWasCollected() {
+        long batchId = standardBatch(north);
+        engine.reserve(a, batchId);
+        clock.now = T.plusSeconds(1800);
+        String code = tx.execute(status -> row(a, batchId).pickupCode);
+        engine.redeem(baker, code);
+        engine.withdraw(baker, batchId);
+        BatchForm form = new BatchForm("重新上架", "bread", "面包", "小麦", 500, 1500, 1,
+                T.plusSeconds(2400), T.plusSeconds(2700), T.plusSeconds(3600));
+        engine.relist(baker, batchId, form);
+        reject(409, "CANNOT_RELIST", () -> engine.relist(baker, batchId, form));
+
+        tx.executeWithoutResult(status -> {
+            assertNull(em.find(Batch.class, batchId).hiddenAt);
+            assertEquals("PICKED_UP", row(a, batchId).status);
+        });
+    }
+
     private long store(String name) {
         Store store = new Store();
         store.name = name;
