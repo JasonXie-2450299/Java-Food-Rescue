@@ -48,6 +48,16 @@ async function selectRole(p,username,landing){
   await waitVisible(p,landing);
   assert.equal((await state(p)).user.username,username);
 }
+async function topUp(p,meal=null){
+  assert.equal((await state(p)).user.balanceCents,0);
+  const amount=meal?meal.priceCents:1000;
+  await p.locator(`${meal?"#modal":"#tools"} [data-action="wallet"]`).click();
+  const options=meal?"#wallet-context":"#modal .advances";
+  await clickWrite(p,"wallet/topup",()=>p.locator(`${options} [data-action="topup"][data-id="${amount}"]`).click());
+  await waitVisible(p,meal?`#modal [data-action="reserve"][data-id="${meal.id}"]`:"#modal .ledger");
+  assert.equal((await state(p)).user.balanceCents,amount);
+  if(!meal)await tap(p,"close");
+}
 async function go(p,hash,selector){
   await p.locator(`#nav a[href="#${hash}"]`).click();
   await waitVisible(p,selector);
@@ -82,6 +92,10 @@ async function run(){
     assert.ok(stock.batches.every(b=>Date.parse(b.closeAt)>Date.parse(stock.now)),"Anonymous history leak.");
     assert.ok(Date.parse(box.closeAt)-Date.parse(stock.now)>2*60*1000,"Use a newly started test database.");
     await shot(lin,"market");
+    await lin.locator("#search").fill(box.title);
+    assert.equal(await lin.locator(".box-card").count(),1);
+    await lin.locator("#clearFilters").click();
+    assert.equal(await lin.locator(".box-card").count(),open.length);
     const admin=await session();
     await selectRole(admin,"admin",".metrics");
     const initial=await state(admin);
@@ -91,6 +105,7 @@ async function run(){
     assert.equal(initial.batches.length,11);
     assert.equal(initial.batches.filter(b=>b.noShow===1).length,5);
     await selectRole(lin,"lin",".products");
+    await topUp(lin);
     const bid=box.id;
     const card=`.box-card [data-action="choose"][data-id="${bid}"]`;
     await lin.locator(card).click();
@@ -100,29 +115,35 @@ async function run(){
     await waitVisible(lin,".ticket");
     await lin.locator('#modal [data-action="mine"]').click();
     await waitVisible(lin,".pickup strong");
-    const linBooking=(await state(lin)).bookings.find(b=>b.batchId===bid);
+    const paid=await state(lin),linBooking=paid.bookings.find(b=>b.batchId===bid);
     assert.equal(linBooking.status,"RESERVED");
+    assert.equal(linBooking.paidCents,box.priceCents);
+    assert.equal(paid.user.balanceCents,1000-box.priceCents);
     await shot(lin,"reserved");
     const zhou=await session();
     await selectRole(zhou,"zhou",".products");
+    await topUp(zhou);
     await zhou.locator(card).click();
     await clickWrite(zhou,`batches/${bid}/waitlist`,()=>tap(zhou,"waitlist"));
     await waitVisible(zhou,".ticket");
     await zhou.locator('#modal [data-action="mine"]').click();
     await waitVisible(zhou,".position");
-    const candidate=(await state(zhou)).bookings.find(b=>b.batchId===bid);
+    const queued=await state(zhou),candidate=queued.bookings.find(b=>b.batchId===bid);
     assert.equal(candidate.status,"WAITING");assert.equal(candidate.position,1);
+    assert.equal(queued.user.balanceCents,1000);
     await shot(zhou,"waiting");
     await tap(lin,"cancel");
     await clickWrite(lin,`bookings/${linBooking.id}/cancel`,()=>tap(lin,"cancelYes"));
     await waitVisible(lin,".empty");
-    assert.equal((await state(lin)).bookings[0].status,"CANCELLED");
-
-    await go(lin,"market",`[data-action="past"][data-id="${bid}"]`);
-    assert.equal(await lin.locator(card).count(),0);
-    await lin.locator(`[data-action="past"][data-id="${bid}"]`).click();
+    const cancelled=await state(lin);
+    assert.equal(cancelled.bookings[0].status,"CANCELLED");
+    assert.equal(cancelled.bookings[0].refundedCents,box.priceCents);
+    assert.equal(cancelled.user.balanceCents,1000);
+    await tap(lin,"history");
     await waitVisible(lin,`#record-${bid}`);
     assert.match(await lin.locator(`#record-${bid}`).innerText(),/已取消/);
+    await go(lin,"market",card);
+    assert.match(await lin.locator(card).innerText(),/候补/);
     // Stay in the same tab while another user releases the spot.
     await go(zhou,"market",".agenda");
     await zhou.locator(".agenda.attention").waitFor({timeout:24000});
@@ -134,6 +155,7 @@ async function run(){
     await shot(zhou,"offered");
     await clickWrite(zhou,`bookings/${candidate.id}/confirm`,()=>tap(zhou,"confirm"));
     await waitVisible(zhou,".pickup strong");
+    assert.equal((await state(zhou)).user.balanceCents,1000-box.priceCents);
     const code=(await zhou.locator(".pickup strong").textContent()).trim();
     assert.match(code,/^[0-9]{8}$/);
     const bakery=await session();
@@ -146,6 +168,9 @@ async function run(){
     await go(zhou,"market",".agenda");
     await zhou.locator(".agenda").filter({hasText:"现在可取餐"}).waitFor({timeout:24000});
     await shot(zhou,"agenda");
+    await zhou.locator(".agenda [data-action=ticket]").click();
+    assert.equal(await zhou.locator(".pass-code strong").innerText(),code);
+    await tap(zhou,"close");
     await zhou.locator(".agenda [data-action=order]").click();
     await waitVisible(zhou,".deadline.live");
     assert.equal((await zhou.locator(".pickup strong").textContent()).trim(),code);
@@ -178,7 +203,7 @@ async function run(){
     await bakery.unroute("**/api/state");
 
     const receipt=await bakery.locator("#redeem-result").innerText();
-    assert.ok(receipt.includes("领取成功")&&receipt.includes(box.title)&&receipt.includes("6.90")&&!receipt.includes(code));
+    assert.ok(receipt.includes("领取成功")&&receipt.includes(box.title)&&receipt.includes("已在线支付")&&receipt.includes("6.90")&&!receipt.includes(code));
     assert.equal(await bakery.locator('[name="pickupCode"]').inputValue(),"");
     await shot(bakery,"redeemed");
     await bakery.locator('[name="pickupCode"]').fill(code);
@@ -264,21 +289,24 @@ async function run(){
     await go(bakery,"publish","#publish");
     const title="测试烘焙组合";
     for(const [key,value] of Object.entries({
-      title,description:"今日烘焙，面包两件。",allergens:"含小麦和蛋",capacity:"3",original:"12.00",price:"5.80"
+      title,description:"今日烘焙，面包两件。",capacity:"3",original:"12.00",price:"5.80"
     })) await bakery.locator(`#publish [name="${key}"]`).fill(value);
+    for(const name of ["小麦","鸡蛋"])await bakery.locator(`#publish label:has(input[name="allergen"][value="${name}"])`).click();
     await shot(bakery,"publish");
     await clickWrite(bakery,"batches",()=>bakery.locator("#publish button.solid").click());
     await waitVisible(bakery,".shop-card");
     const added=(await state(bakery)).batches.find(b=>b.title===title);
     assert.ok(added&&added.available===3&&added.priceCents===580&&added.originalPriceCents===1200);
+    assert.equal(added.allergens,"小麦、鸡蛋");
     await mobile.reload();
     await waitVisible(mobile,`.box-card [data-id="${added.id}"]`);
     await mobile.locator("#search").fill(title);
     assert.equal(await mobile.locator(".box-card").count(),1);
     await shot(mobile,"published");
-    // Keep the receipt open as the other session moves beyond the pickup deadline.
     await mobile.locator(".box-card [data-action=choose]").click();
+    await topUp(mobile,added);
     await clickWrite(mobile,`batches/${added.id}/reserve`,()=>tap(mobile,"reserve"));
+    // Keep the receipt open as the other session moves beyond the pickup deadline.
     await waitVisible(mobile,".ticket strong");
     await tap(bakery,"clock");
     await clickWrite(bakery,"demo/advance",()=>bakery.locator('[data-action="advance"][data-id="60"]').click());
@@ -303,7 +331,7 @@ async function run(){
     // Only this deliberate duplicate barcode submission may return 409.
     assert.deepEqual(problems,["409 "+base.origin+"/api/pickups/redeem"]);
 
-    console.log("PASS FoodRescue browser checks: scoped batches, reservation, live waitlist and pickup agenda, cancellation, confirmation, redemption, audit, registration, mobile layout, cooldown evidence, duplicate rejection, JMS reminder, current and historical order links and batch publishing.");
+    console.log("PASS FoodRescue browser checks: scoped batches, top-up, reservation payment, live waitlist and pickup agenda, cancellation refund, confirmation, redemption, audit, registration, mobile layout, cooldown evidence, duplicate rejection, JMS reminder, current and historical order links and batch publishing with allergens.");
   } finally {
     await browser.close();
   }

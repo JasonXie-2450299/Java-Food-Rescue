@@ -1,8 +1,8 @@
-import {icon,esc,types,roleLabel,accounts,pic,money,ms,local,md,hm,stamp,today,slot,hint,empty,label,btn,link,title,metrics,rate,s,now,batch,active,own,refundRate,role,home,states,price,block,policy,gallery,noAllergen} from "./helpers.js";
+import {icon,esc,types,roleLabel,accounts,pic,money,ms,local,md,hm,stamp,today,slot,hint,empty,label,btn,link,title,metrics,rate,s,now,batch,active,own,refundRate,role,home,states,price,block,policy,gallery,noAllergen} from "./helpers.js?v=market4";
 
-import {toolbar,views,choices} from "./views.js";
-import * as M from "./modals.js";
-import {evidenceBody,phase} from "./tasks.js";
+import {toolbar,views,choices} from "./views.js?v=market4";
+import * as M from "./modals.js?v=market4";
+import {evidenceBody,phase,pickupPass} from "./tasks.js?v=market4";
 
 const $=id=>document.getElementById(id);
 const dialog=$("dialog"),main=$("main");
@@ -68,6 +68,7 @@ function scheduleBoundary(at){
 }
 function list(){
  const data=choices();
+ $("clearFilters").hidden=!data.canReset;
  $("total").textContent=data.n;$("results").innerHTML=data.content;
 }
 function redraw(){
@@ -133,7 +134,7 @@ async function refresh(force=false){
  s.mine=new Map(data.bookings.map(o=>[o.batchId,o]));
  scheduleBoundary(ms(data.now));
  if(session){
-   Object.assign(s,{history:false,shopAll:true,selecting:false,eventFilter:"",q:"",category:"all",fast:false,order:"default"});
+   Object.assign(s,{history:false,shopAll:true,selecting:false,eventFilter:"",salesOpen:false,range:"today",q:"",category:"all",fast:false,order:"default"});
    if(!force){desired="";requestedBatch=null}
    route(home());
    return;
@@ -177,15 +178,48 @@ function loginDone(){
  route(target); if(pending){handlers.detail(pending.id);return}
  toast("已登录 · "+s.data.user.name);
 }
+function checkoutIssue(b,offerId){
+ if(!b||b.withdrawnAt)return "这份餐品已下架。";
+ if(b.openAt&&ms(b.openAt)>now())return "这份餐品暂未开放预订。";
+ if(now()>=ms(b.closeAt))return "这份餐品已截止预订。";
+ if(block())return "当前账号已暂停预订。";
+ const o=own(b);
+ if(offerId)return o?.id===Number(offerId)&&phase(o,b)==="OFFERED"?"":"递补资格已失效，请查看最新订单状态。";
+ if(o&&o.status!=="CANCELLED")return "你已参与这个批次，请查看我的预订。";
+ if(!b.available)return "这份餐品已售罄，可返回详情查看候补情况。";
+ return "";
+}
+function openWallet(batchId,offerId="",credited=false){
+ const render=()=>{
+   if(role()!=="STUDENT")return null;
+   if(!batchId)return M.wallet();
+   const b=batch(batchId),issue=checkoutIssue(b,offerId);
+   if(issue)return M.shell(credited?"充值成功，未支付餐费":"预订状态已更新",hint(issue,"warning")+
+     (offerId||!b?btn("查看我的预订","mine","solid full"):btn("返回餐品详情","detail","solid full",b.id)));
+   return M.wallet(b,offerId,credited);
+ };
+ const html=render();
+ if(html){modal(html,render);if(offerId)tick()}
+}
 const handlers={
  cat(id){s.category=id;document.querySelectorAll("[data-action=cat]").forEach(e=>e.setAttribute("aria-pressed",String(e.dataset.id===id)));list()},
  clear(){Object.assign(s,{category:"all",q:"",fast:false,order:"default"});show()},
- detail(id){
-  const render=()=>batch(id)?M.details(batch(id)):null;
+ detail(id,credited=false){
+  const render=()=>batch(id)?M.details(batch(id),credited):null;
   if(batch(id))modal(render(),render);
  },
  choose(id){handlers.detail(id)},
  mine(){s.history=false;route("mine")},
+ ticket(id){
+   const render=()=>{
+     const pass=pickupPass(id);
+     return pass?M.shell("取餐凭证",pass):null;
+   };
+   const html=render();
+   if(!html)return toast("取餐码已失效，请查看订单状态。",true);
+   modal(html,render);
+   tick();
+ },
  order(id){
    const o=s.data.bookings.find(o=>o.id===Number(id));
    if(!o)return toast("订单状态已更新，请重新查看。",true);
@@ -204,6 +238,10 @@ const handlers={
  shopOpen(){s.shopAll=false;s.ended=false;show()},
  shopEnded(){s.shopAll=false;s.ended=true;show()},
  shopAll(){s.shopAll=true;show()},
+ sales(){
+   s.salesOpen=!s.salesOpen;
+   $("salesToggle").setAttribute("aria-expanded",String(s.salesOpen));
+ },
  range(key){s.range=key;show()},
  rules(){modal(M.info())},
  login(){modal(M.login())},
@@ -272,8 +310,25 @@ const handlers={
   return post("notifications/read",{ids},()=>{show();toast("当前列表已标记为已读")});
  },
  clock(){modal(M.clock())},
- wallet(){modal(M.wallet(),()=>role()==="STUDENT"?M.wallet():null)},
- topup(cents){return post("wallet/topup",{amountCents:Number(cents)},()=>{show();handlers.wallet();toast("充值成功")})},
+ wallet(id){openWallet(id)},
+ offerWallet(id){
+   const o=s.data.bookings.find(o=>o.id===Number(id));
+   if(o)openWallet(o.batchId,id);
+   else toast("订单状态已更新，请重新查看。",true);
+ },
+ topup(cents){
+   if(role()!=="STUDENT"||!s.data.demo)return;
+   const {batchId,offerId}=$("wallet-context")?.dataset||{};
+   if(batchId&&checkoutIssue(batch(batchId),offerId))return openWallet(batchId,offerId);
+   return post("wallet/topup",{amountCents:Number(cents)},()=>{
+     show();
+     if(!batchId){handlers.wallet();toast("充值成功");return}
+     const b=batch(batchId);
+     if(checkoutIssue(b,offerId)||s.data.user.balanceCents<b.priceCents)return openWallet(batchId,offerId,true);
+     if(offerId){handlers.order(offerId);toast("充值成功，请确认递补并支付");return}
+     handlers.detail(batchId,true);
+   });
+ },
  advance(value){return post("demo/advance",{minutes:Number(value)},()=>{if(["publish","edit","redeem"].includes(s.page)){redraw();tick()}else show();modal(M.clock())})},
  reset(){modal(M.shell("确定重置演示环境？",`<p>此操作会清空所有用户的预订并重置示例数据和时间，保留注册账号。现有预订无法恢复。</p><div class="row end gap-top">${btn("取消","close","ghost")}${btn("确认清除全部预订","resetYes","solid danger")}</div>`))},
  resetYes(){return post("demo/reset",{},()=>{route(home());toast("示例环境已重置")})}
@@ -312,6 +367,14 @@ function clearResult(){
  $("notice").className="";
  $("notice").replaceChildren();
 }
+document.addEventListener("keydown",e=>{
+ if(e.key!=="/"||e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||e.isComposing||dialog.open||writing)return;
+ const input=$("search");
+ if(!input||e.target.isContentEditable||e.target.matches("input,textarea,select"))return;
+ e.preventDefault();
+ input.focus();
+ input.select();
+});
 document.addEventListener("input",e=>{if(e.target.name==="pickupCode")clearResult();if(e.target.id==="search"){s.q=e.target.value;list()}});
 document.addEventListener("change",e=>{
  if(e.target.name==="allergen"){

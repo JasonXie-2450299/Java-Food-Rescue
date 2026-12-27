@@ -1,4 +1,4 @@
-import {active,batch,block,btn,esc,exact,icon,ms,now,pic,s,slot,stamp,states} from "./helpers.js";
+import {active,batch,block,btn,esc,exact,icon,ms,now,pic,s,slot,stamp,states} from "./helpers.js?v=market4";
 
 // Local countdowns are presentation only. A write always rechecks the server clock.
 export function phase(order,b,at=now()){
@@ -36,13 +36,30 @@ export function agenda(){
   const caption=offer?"递补待确认":ready?"现在可取餐":waiting?"正在候补":"下次取餐";
   const info=offer||ready
     ? `剩余 <b data-until="${deadline}"></b> · ${ready?esc(b.location):"超时将顺延给下一位"}`
-    : waiting?`当前排在第 ${o.position} 位 · ${stamp(b.closeAt)} 截单`:`${slot(b,now())} · ${esc(b.storeName)}`;
-  const button=offer?"查看递补":ready?"出示取餐码":"查看预订";
+    : waiting?`当前排在第 ${o.position} 位 · ${stamp(b.closeAt)} 截单`:`${slot(b,now())} · ${esc(b.location)}`;
+  const pass=o.pickupCode&&(ready||status==="RESERVED");
+  const orderLink=btn((offer?"查看递补":"查看预订")+icon("arrow",15),"order",pass?"compact agenda-link":"compact agenda-cta",o.id);
   return `<aside class="agenda ${offer?"attention":""}" aria-label="最近待办">
     <img alt="" src="${pic(b.category)}"><div class="task-copy">
     <div class="task-caption">${icon(offer?"bell":"clock",15)}${caption}${tasks.length>1?`<span>共 ${tasks.length} 笔进行中</span>`:""}</div>
-    <h2>${esc(b.title)}</h2><p>${info}</p></div>
-    ${btn(button+icon("arrow",15),"order","compact solid",o.id)}</aside>`;
+    <h1>${esc(b.title)}</h1><p>${info}</p></div>
+    <div class="task-actions">${orderLink}${pass?btn(icon("scan",19)+"出示取餐码","ticket","compact agenda-cta",o.id):""}</div></aside>`;
+}
+
+export function pickupPass(id){
+  const o=s.data.bookings.find(item=>item.id===Number(id));
+  const b=o&&batch(o.batchId);
+  if(!b||!o.pickupCode||!["READY","RESERVED"].includes(phase(o,b)))return "";
+  const ready=phase(o,b)==="READY";
+  return `<div class="pickup-pass">
+    <div class="pass-code"><span>${ready?"请向店员出示取餐码":"请在取餐时段出示"}</span>
+    <strong>${esc(o.pickupCode)}</strong>
+    ${ready?`<span>取餐剩余 <b data-until="${ms(b.pickupEnd)}"></b></span>`:""}</div>
+    <h3>${esc(b.title)}</h3>
+    <p class="sub">${icon("clock")}${slot(b,now())}</p>
+    <p class="sub">${icon("shop")}${esc(b.storeName)}</p>
+    <p class="sub">${icon("pin")}${esc(b.location)}</p>
+  </div>`;
 }
 
 export function evidenceBody(){

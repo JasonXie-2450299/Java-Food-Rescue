@@ -1,5 +1,14 @@
 
 const paths={
+  all:"M4 3h5a1 1 0 011 1v5a1 1 0 01-1 1H4a1 1 0 01-1-1V4a1 1 0 011-1Zm11 0h5a1 1 0 011 1v5a1 1 0 01-1 1h-5a1 1 0 01-1-1V4a1 1 0 011-1ZM4 14h5a1 1 0 011 1v5a1 1 0 01-1 1H4a1 1 0 01-1-1v-5a1 1 0 011-1Zm11 0h5a1 1 0 011 1v5a1 1 0 01-1 1h-5a1 1 0 01-1-1v-5a1 1 0 011-1Z",
+  bread:"M5 12a4.7 4.7 0 01-2-4c0-3 3-5 9-5s9 2 9 5a4.7 4.7 0 01-2 4v7a2 2 0 01-2 2H7a2 2 0 01-2-2ZM10 8l-1 2m6-2-1 2",
+  meal:"M2 11h20a10 10 0 01-20 0Zm6 10h8M4 11a7 7 0 014-5m-1 4a7 7 0 0113 1m-5-5 5-4m-2 6 4-3",
+  coffee:"M3 8h14v6a7 6 0 01-14 0ZM17 9h2a3 3 0 010 6h-2M3 21h15M7 5V2m4 3V2m4 3V2",
+  fruit:"M12 8c9-5 11 4 8 10-3 6-5 2-8 2s-5 4-8-2C1 12 3 3 12 8ZM12 8c0-4 2-6 6-6-.2 3-2 5-6 6Zm0 0L9 3",
+  dessert:"M3 12h18v8H3Zm0 0 12-7 6 7M3 16q2-2 4 0t4 0 4 0 4 0l2-1M10 8a3 3 0 113-2m-3-3L9 1",
+  salad:"M2 12h20a10 9 0 01-20 0ZM4 12a4 4 0 015-6c5-7 12-3 10 2a3 3 0 012 4M9 6l3 6m1 0 3-4M9 21h6",
+  wallet:"M20 8H5a2 2 0 010-4h13v4M3 6v12a2 2 0 002 2h15a1 1 0 001-1V9a1 1 0 00-1-1m1 4h-5a2 2 0 000 4h5",
+  calendar:"M5 5h14a2 2 0 012 2v12a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2Zm2-3v6m10-6v6M3 11h18M8 15h1m3 0h1",
   pin:"M19 10c0 5.3-7 11-7 11S5 15.3 5 10a7 7 0 1114 0ZM14.5 10a2.5 2.5 0 11-5 0 2.5 2.5 0 015 0Z",
   clock:"M21 12a9 9 0 11-18 0 9 9 0 0118 0ZM12 7v5l3.5 2",
   bell:"M18 9a6 6 0 10-12 0c0 6-3 6-3 8h18c0-2-3-2-3-8ZM10 20q2 3 4 0M12 2v1",
@@ -17,6 +26,8 @@ const paths={
   sort:"M3 6h12M19 6h2M3 12h2m4 0h12M3 18h12m4 0h2M15 4v4M9 10v4m6 2v4",
   scan:"M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5M6 12h12",
   leaf:"M20 3C14 7 4 4 4 14a7 7 0 0011 5c6-4 5-10 5-16ZM3 21l11-11",
+  reset:"M3 4v6h6M3 10a9 9 0 1 1 1.6 7.5",
+  chart:"M4 3v17h17M9 15v-4m5 4V5m5 10V8",
   list:"M5 6h.1M9 6h11M5 12h.1M9 12h11M5 18h.1M9 18h11",
   coin:"M21 12a9 9 0 11-18 0 9 9 0 0118 0ZM9 7l3 4 3-4m-3 4v6m-3-6h6m-6 3h6"
 };
@@ -25,7 +36,7 @@ const esc=v=>String(v??"").replace(/[&<>"']/g,x=>({"&":"&amp;","<":"&lt;",">":"&
 const types={bread:"烘焙",meal:"简餐",coffee:"饮品",fruit:"水果",dessert:"甜点",salad:"轻食"};
 const roleLabel={STUDENT:"学生",MERCHANT:"商家",ADMIN:"管理员"};
 const accounts=[["lin","小林","学生"],["zhou","小周","学生"],["chen","小陈","未取示例"],["li","小李","冷却示例"],["bakery","校园面包房","商家"],["cafe","南门咖啡店","商家"],["admin","管理员","运营"]];
-const pic=key=>`/assets/${Object.hasOwn(types,key)?key:"bread"}.svg`;
+const pic=key=>`/assets/${Object.hasOwn(types,key)?key:"bread"}.webp`;
 const money=cents=>(Number(cents)/100).toFixed(2);
 const ms=v=>new Date(v).getTime();
 const local=v=>new Date(ms(v)+8*3600000).toISOString().slice(0,16);
@@ -45,7 +56,7 @@ const metrics=data=>`<div class="metrics">${data.map(([key,value,unit])=>`<div><
 const rate=(part,total)=>total?Math.round(1000*part/total)/10+"%":"—";
 const actions=items=>items.map(([text,key,style,id])=>btn(text,key,style,id)).join("");
 
-const s={data:null,page:"market",sync:0,q:"",category:"all",fast:false,order:"default",history:false,eventFilter:"",shopAll:true,ended:false,selecting:false,picked:new Set(),range:"today"};
+const s={data:null,page:"market",sync:0,q:"",category:"all",fast:false,order:"default",history:false,eventFilter:"",shopAll:true,ended:false,selecting:false,picked:new Set(),range:"today",salesOpen:false};
 const now=()=>ms(s.data.now)+Date.now()-s.sync;
 const batch=id=>s.byId.get(Number(id));
 const active=o=>["WAITING","RESERVED","OFFERED"].includes(o.status);
@@ -67,17 +78,17 @@ function policy(){
 }
 const allergenList=[["小麦","🌾","含麸质谷物（小麦）"],["牛奶","🥛"],["鸡蛋","🥚"],["花生","🥜"],["坚果","🌰"],["大豆","🫘"],["鱼","🐟"],["甲壳类","🦐","甲壳类（虾蟹）"],["芝麻","🥯"]];
 const noAllergen="无已知过敏原";
-function allergenTags(text=""){
- if(text.trim()===noAllergen)return `<div class="allergens"><span class="tag none">✅ ${noAllergen}</span></div>`;
+function allergenTags(text="",compact=false){
+ if(text.trim()===noAllergen)return `<div class="allergens"><span class="tag none">${compact?"":"✅ "}${noAllergen}</span></div>`;
  const emoji=name=>allergenList.find(([key])=>name.includes(key))?.[1]||(name.includes("乳")?"🥛":"⚠️");
  let maybe=false;
  const tags=text.replace(/。$/,"").split(/[，,；;]/).flatMap(clause=>{
   let part=clause.trim();
   if(part.startsWith("可能"))maybe=true;
   part=part.replace(/^(可能含有|可能含|含有|含(?!麸))/,"");
-  return part.split(/[、和及]/).map(v=>v.trim()).filter(Boolean).map(name=>`<span class="tag${maybe?" maybe":""}">${emoji(name)} ${maybe?"可能含":""}${esc(name)}</span>`);
+  return part.split(/[、和及]/).map(v=>v.trim()).filter(Boolean).map(name=>`<span class="tag${maybe?" maybe":""}">${compact?"":emoji(name)+" "}${maybe?"可能含":""}${esc(name)}</span>`);
  }).join("");
- return tags?`<div class="allergens" aria-label="过敏原">${tags}</div>`:"";
+ return tags?`<div class="allergens" aria-label="过敏原">${compact?'<span class="allergen-label">过敏原</span>':""}${tags}</div>`:"";
 }
 function readAllergens(text=""){
  const clean=text.trim();
