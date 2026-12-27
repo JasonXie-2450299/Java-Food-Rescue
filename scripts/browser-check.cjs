@@ -94,6 +94,17 @@ async function run(){
     await shot(lin,"market");
     await lin.locator("#search").fill(box.title);
     assert.equal(await lin.locator(".box-card").count(),1);
+    await tap(lin,"language");
+    assert.equal(await lin.locator("html").getAttribute("lang"),"en");
+    assert.equal(await lin.locator("#search").inputValue(),box.title);
+    assert.equal(await lin.locator(".box-card h3").innerText(),"Bakery Surprise Box");
+    await lin.reload();
+    await waitVisible(lin,".box-card");
+    assert.equal(await lin.locator("html").getAttribute("lang"),"en");
+    await lin.locator("#search").fill("Bakery Surprise Box");
+    await tap(lin,"language");
+    assert.equal(await lin.locator("html").getAttribute("lang"),"zh-CN");
+    assert.equal(await lin.locator(".box-card h3").innerText(),box.title);
     await lin.locator("#clearFilters").click();
     assert.equal(await lin.locator(".box-card").count(),open.length);
     const admin=await session();
@@ -292,6 +303,10 @@ async function run(){
       title,description:"今日烘焙，面包两件。",capacity:"3",original:"12.00",price:"5.80"
     })) await bakery.locator(`#publish [name="${key}"]`).fill(value);
     for(const name of ["小麦","鸡蛋"])await bakery.locator(`#publish label:has(input[name="allergen"][value="${name}"])`).click();
+    await tap(bakery,"language");
+    assert.equal(await bakery.locator('#publish [name="title"]').inputValue(),title);
+    assert.equal(await bakery.locator('#publish [name="allergen"]:checked').count(),2);
+    await tap(bakery,"language");
     await shot(bakery,"publish");
     await clickWrite(bakery,"batches",()=>bakery.locator("#publish button.solid").click());
     await waitVisible(bakery,".shop-card");

@@ -1,12 +1,13 @@
-import {icon,esc,types,roleLabel,accounts,pic,money,ms,local,md,hm,stamp,today,slot,hint,empty,label,btn,link,title,metrics,rate,s,now,batch,active,own,refundRate,role,home,states,price,block,policy,gallery,noAllergen} from "./helpers.js?v=market4";
+import {t,localize,toggleLanguage} from "./i18n.js?v=lang1";
+import {icon,esc,types,roleLabel,accounts,pic,money,ms,local,md,hm,stamp,today,slot,hint,empty,label,btn,link,title,metrics,rate,s,now,batch,active,own,refundRate,role,home,states,price,block,policy,gallery,noAllergen} from "./helpers.js?v=lang1";
 
-import {toolbar,views,choices} from "./views.js?v=market4";
-import * as M from "./modals.js?v=market4";
-import {evidenceBody,phase,pickupPass} from "./tasks.js?v=market4";
+import {toolbar,views,choices} from "./views.js?v=lang1";
+import * as M from "./modals.js?v=lang1";
+import {evidenceBody,phase,pickupPass} from "./tasks.js?v=lang1";
 
 const $=id=>document.getElementById(id);
 const dialog=$("dialog"),main=$("main");
-let requestedBatch=null,toastTimer,serial=0,writing=false,desired="",revision="",stale=false;
+let lastRedemption=null,requestedBatch=null,toastTimer,serial=0,writing=false,desired="",revision="",stale=false;
 let pendingRelist=null,livePanel=null,liveMarkup="",nextBoundary=Infinity;
 const modal=(html,renderAgain=null)=>{
  livePanel=renderAgain;
@@ -71,6 +72,75 @@ function list(){
  $("clearFilters").hidden=!data.canReset;
  $("total").textContent=data.n;$("results").innerHTML=data.content;
 }
+function syncLanguage(){
+ const lang=t("zh-CN","en"),toggle=$("language");
+ document.documentElement.lang=lang;
+ toggle.title=t("切换到英文 / Switch to English","Switch to Chinese / 切换到中文");
+ toggle.setAttribute("aria-label",toggle.title);
+ const label=toggle.querySelector("span");
+ label.lang=t("en","zh-CN");
+ label.textContent=t("EN","中文");
+ $("brand").setAttribute("aria-label",t("FoodRescue 首页","FoodRescue home"));
+ $("nav").setAttribute("aria-label",t("主导航","Main navigation"));
+ const [brand,photos,rules]=document.querySelector("footer").children;
+ brand.textContent=t("FoodRescue · 校园余餐","FoodRescue · Campus meals");
+ photos.textContent=t("餐品图片为品类示意","Photos are for illustration only");
+ rules.textContent=t("预订与候补规则","Booking & waitlist rules");
+ if(!s.data){
+   document.title=brand.textContent;
+   const loading=main.querySelector(".loading");
+   if(loading)loading.textContent=t("正在获取校园余餐…","Loading today’s meals…");
+   else main.innerHTML=connectionError();
+ }
+}
+
+// Keep the draft in memory only. Form keys, category values and allergen values
+// stay the same across languages, even for an unchecked group or an empty field.
+function restoreDraft(draft){
+ const form=main.querySelector("form");
+ if(!draft||draft.id!==form?.id)return;
+ for(const field of form.elements){
+   if(!field.name||field.disabled&&field.name!=="allergenOther")continue;
+   if(field.type==="checkbox"||field.type==="radio"){
+     field.checked=[...draft.elements].some(old=>old.name===field.name&&old.value===field.value&&old.checked);
+   }else{
+     const old=draft.elements.namedItem(field.name);
+     if(!old)continue;
+     field.value=old.value;
+     if(field.name==="allergenOther"){
+       field.hidden=old.hidden;
+       field.disabled=old.disabled;
+       field.required=old.required;
+     }
+   }
+ }
+}
+function switchLanguage(){
+ const draft=main.querySelector("form");
+ const categories=main.querySelector(".categories");
+ const scroll=categories?.scrollLeft;
+ const receipt=$("redeem-result")?.hasChildNodes()&&lastRedemption;
+ toggleLanguage();
+ syncLanguage();
+ clearTimeout(toastTimer);
+ $("notice").className="";
+ $("notice").replaceChildren();
+ if(!s.data)return;
+ show();
+ restoreDraft(draft);
+ if(receipt)renderRedemption(receipt);
+ if(scroll)main.querySelector(".categories").scrollLeft=scroll;
+}
+function connectionError(message=t("暂时无法获取数据，请稍后重试。","Data is unavailable. Please try again shortly.")){
+ return empty(t("暂时无法连接服务","Unable to connect"),message,btn(t("重新连接","Try again"),"reload","solid"));
+}
+function renderRedemption(result){
+ if(!$("redeem-result"))return;
+ lastRedemption=result;
+ const title=esc(localize(result.title));
+ const payment=result.paid?t("已在线支付 ¥","Paid online ¥"):t("到店收款 ¥","Collect at pickup ¥");
+ $("redeem-result").innerHTML=hint("<strong>"+t("领取成功","Pickup confirmed")+" · "+title+"</strong>"+payment+money(result.priceCents)+t("，请将餐品交给学生。",". Please hand the meal to the student."));
+}
 function redraw(){
  const {nav,tools}=toolbar();
  $("nav").innerHTML=nav;$("tools").innerHTML=tools;$("brand").href="#"+home();
@@ -78,9 +148,10 @@ function redraw(){
 function show(){
  redraw();main.innerHTML=views[s.page]();
  tick();
- document.title=($("nav").querySelector("[aria-current]")?.textContent||"消息通知")+" · FoodRescue";
+ document.title=($("nav").querySelector("[aria-current]")?.textContent||t("消息通知","Inbox"))+" · FoodRescue";
 }
 function route(key,scroll=true){
+ lastRedemption=null;
  close();
  if(!s.data)return;
  const pages={STUDENT:["market","mine","messages"],MERCHANT:["shop","publish","edit","redeem"],ADMIN:["admin","audit"]};
@@ -99,10 +170,10 @@ async function api(path,body){
   opts.body=JSON.stringify(body);
  }
  let res;
- try{res=await fetch("/api/"+path,opts)}catch{throw new Error("服务暂不可用，请检查网络后重试。")}
+ try{res=await fetch("/api/"+path,opts)}catch{throw new Error(t("服务暂不可用，请检查网络后重试。","Service unavailable. Check your connection and try again."))}
  const payload=await res.json().catch(()=>null);
- if(!res.ok)throw new Error(payload?.message||"请求未成功，请刷新页面重试。");
- if(body===undefined&&!payload?.now)throw new Error("暂时无法获取数据，请稍后重试。");
+ if(!res.ok)throw new Error(localize(payload?.message)||t("请求未成功，请刷新页面重试。","Request failed. Please refresh and try again."));
+ if(body===undefined&&!payload?.now)throw new Error(t("暂时无法获取数据，请稍后重试。","Data is unavailable. Please try again shortly."));
  return payload;
 }
 function version(data){
@@ -146,7 +217,7 @@ async function refresh(force=false){
 }
 async function init(){
  try{await refresh()}catch(e){
-   main.innerHTML=empty("暂时无法连接服务",e.message,btn("重新连接","reload","solid"));
+   main.innerHTML=connectionError(e.message);
  }
 }
 async function post(path,body={},after,onAccepted){
@@ -159,12 +230,12 @@ async function post(path,body={},after,onAccepted){
   // A subsequent state fetch can fail. Preserve an acknowledged merchant receipt.
   if(onAccepted)onAccepted(result);
   try{await refresh(true)}catch{
-    close();toast("操作已提交，数据同步中，请稍后刷新查看。",true);stale=true;return;
+    close();toast(t("操作已提交，数据同步中，请稍后刷新查看。","Submitted. We’re syncing your data. Please refresh shortly."),true);stale=true;return;
   }
   close();
   if(old!==s.data.user?.id&&!["login","register","logout"].includes(path)){
    desired="";requestedBatch=null;
-   return toast("当前账号已切换，已刷新页面。");
+   return toast(t("当前账号已切换，已刷新页面。","Account changed. Page refreshed."));
   }
   if(after)after(result);
   else if(!onAccepted)show();
@@ -176,17 +247,17 @@ async function post(path,body={},after,onAccepted){
 function loginDone(){
  const target=role()==="STUDENT"&&desired?desired:home(); const pending=role()==="STUDENT"&&requestedBatch?batch(requestedBatch):null; requestedBatch=null;desired="";
  route(target); if(pending){handlers.detail(pending.id);return}
- toast("已登录 · "+s.data.user.name);
+ toast(t("已登录 · ","Signed in · ")+localize(s.data.user.name));
 }
 function checkoutIssue(b,offerId){
- if(!b||b.withdrawnAt)return "这份餐品已下架。";
- if(b.openAt&&ms(b.openAt)>now())return "这份餐品暂未开放预订。";
- if(now()>=ms(b.closeAt))return "这份餐品已截止预订。";
- if(block())return "当前账号已暂停预订。";
+ if(!b||b.withdrawnAt)return t("这份餐品已下架。","This item has been withdrawn.");
+ if(b.openAt&&ms(b.openAt)>now())return t("这份餐品暂未开放预订。","Bookings aren’t open for this item yet.");
+ if(now()>=ms(b.closeAt))return t("这份餐品已截止预订。","Bookings have closed for this item.");
+ if(block())return t("当前账号已暂停预订。","Bookings are paused for this account.");
  const o=own(b);
- if(offerId)return o?.id===Number(offerId)&&phase(o,b)==="OFFERED"?"":"递补资格已失效，请查看最新订单状态。";
- if(o&&o.status!=="CANCELLED")return "你已参与这个批次，请查看我的预订。";
- if(!b.available)return "这份餐品已售罄，可返回详情查看候补情况。";
+ if(offerId)return o?.id===Number(offerId)&&phase(o,b)==="OFFERED"?"":t("递补资格已失效，请查看最新订单状态。","This offer has expired. Check your order for updates.");
+ if(o&&o.status!=="CANCELLED")return t("你已参与这个批次，请查看我的预订。","You already have an order for this batch. See My orders.");
+ if(!b.available)return t("这份餐品已售罄，可返回详情查看候补情况。","Sold out. Check the item details for waitlist options.");
  return "";
 }
 function openWallet(batchId,offerId="",credited=false){
@@ -194,14 +265,15 @@ function openWallet(batchId,offerId="",credited=false){
    if(role()!=="STUDENT")return null;
    if(!batchId)return M.wallet();
    const b=batch(batchId),issue=checkoutIssue(b,offerId);
-   if(issue)return M.shell(credited?"充值成功，未支付餐费":"预订状态已更新",hint(issue,"warning")+
-     (offerId||!b?btn("查看我的预订","mine","solid full"):btn("返回餐品详情","detail","solid full",b.id)));
+   if(issue)return M.shell(credited?t("充值成功，未支付餐费","Wallet topped up. Meal unpaid"):t("预订状态已更新","Booking status updated"),hint(issue,"warning")+
+     (offerId||!b?btn(t("查看我的预订","My orders"),"mine","solid full"):btn(t("返回餐品详情","Back to meal"),"detail","solid full",b.id)));
    return M.wallet(b,offerId,credited);
  };
  const html=render();
  if(html){modal(html,render);if(offerId)tick()}
 }
 const handlers={
+ language:switchLanguage,
  cat(id){s.category=id;document.querySelectorAll("[data-action=cat]").forEach(e=>e.setAttribute("aria-pressed",String(e.dataset.id===id)));list()},
  clear(){Object.assign(s,{category:"all",q:"",fast:false,order:"default"});show()},
  detail(id,credited=false){
@@ -213,23 +285,23 @@ const handlers={
  ticket(id){
    const render=()=>{
      const pass=pickupPass(id);
-     return pass?M.shell("取餐凭证",pass):null;
+     return pass?M.shell(t("取餐凭证","Pickup pass"),pass):null;
    };
    const html=render();
-   if(!html)return toast("取餐码已失效，请查看订单状态。",true);
+   if(!html)return toast(t("取餐码已失效，请查看订单状态。","This pickup code has expired. Check your order."),true);
    modal(html,render);
    tick();
  },
  order(id){
    const o=s.data.bookings.find(o=>o.id===Number(id));
-   if(!o)return toast("订单状态已更新，请重新查看。",true);
+   if(!o)return toast(t("订单状态已更新，请重新查看。","Order updated. Please check its status."),true);
    s.history=!active(o);
    route("mine");
    const el=$("record-"+o.batchId);
    el?.focus({preventScroll:true});el?.scrollIntoView({block:"center"});
  },
  evidence(){
-   const render=()=>s.data.eligibility?.roundBookingIds.length?M.shell("本轮未取餐记录",evidenceBody()):null;
+   const render=()=>s.data.eligibility?.roundBookingIds.length?M.shell(t("本轮未取餐记录","Missed pickups this round"),evidenceBody()):null;
    if(render())modal(render(),render);
  },
  past(id){s.history=true;route("mine");const item=$("record-"+id);item?.focus({preventScroll:true});item?.scrollIntoView({block:"center"})},
@@ -249,24 +321,24 @@ const handlers={
  switch(){modal(M.quick())},
  profile(){modal(M.profile())},
  quick(username){if(s.data.demo&&accounts.some(a=>a[0]===username))return post("login",{username,password:"Rescue123"},loginDone)},
- logout(){return post("logout",{},()=>{desired="";route("market");toast("已退出登录")})},
+ logout(){return post("logout",{},()=>{desired="";route("market");toast(t("已退出登录","Signed out"))})},
  close(){desired="";requestedBatch=null;close()},
- reload(){if(!s.data)return init();return refresh(true).then(()=>{show();toast("已刷新")})},
+ reload(){if(!s.data)return init();return refresh(true).then(()=>{show();toast(t("已刷新","Refreshed"))})},
  reserve(id){return request(id,"reserve")},
  waitlist(id){return request(id,"waitlist")},
- confirm(id){return post(`bookings/${id}/confirm`,{},()=>{show();toast("已确认递补，请查看取餐码")})},
+ confirm(id){return post(`bookings/${id}/confirm`,{},()=>{show();toast(t("已确认递补，请查看取餐码","Offer accepted. Your pickup code is ready."))})},
  cancel(id){
    const o=s.data.bookings.find(o=>String(o.id)===id);
    if(!o)return;
-   const name=o.status==="WAITING"?"退出候补":o.status==="OFFERED"?"放弃资格":"取消预订";
+   const name=o.status==="WAITING"?t("退出候补","Leave waitlist"):o.status==="OFFERED"?t("放弃资格","Decline offer"):t("取消预订","Cancel order");
    const render=()=>{
      const b=batch(o.batchId),current=b&&own(b);
      if(!current||current.status!==o.status||phase(current,b)==="SETTLING"||now()>=ms(current.cancelUntil||b.closeAt))return null;
-     return M.shell(name+"？",`<p>${esc(b.title)}</p><p>操作后将释放名额或移除排位，无法撤销。${current.paidCents==null?"":refundRate(b)?`¥${money(Math.floor(current.paidCents*refundRate(b)/100))} 将退回钱包（${refundRate(b)}%）。`:"取餐已开始，现在取消不退款，但不计入未取餐次数。"}</p><div class="row end gap-top">${btn("保留","close","ghost pop")}${btn("确认"+name,"cancelYes","solid danger pop bright",id)}</div>`);
+     return M.shell(name+t("？","?"),`<p>${esc(localize(b.title))}</p><p>${t("操作后将释放名额或移除排位，无法撤销。","This will release your spot. You can’t undo this. ")}${current.paidCents==null?"":refundRate(b)?`¥${money(Math.floor(current.paidCents*refundRate(b)/100))}${t(` 将退回钱包（${refundRate(b)}%）。`,` will be refunded to your wallet (${refundRate(b)}%).`)}`:t("取餐已开始，现在取消不退款，但不计入未取餐次数。","Pickup has started. You won’t get a refund, but cancelling won’t count as a missed pickup.")}</p><div class="row end gap-top">${btn(t("保留","Keep"),"close","ghost pop")}${btn(t("确认"+name,"Confirm"),"cancelYes","solid danger pop bright",id)}</div>`);
    };
    if(render())modal(render(),render);
  },
- cancelYes(id){return post(`bookings/${id}/cancel`,{},()=>{show();toast("已取消，当前记录移入历史订单")})},
+ cancelYes(id){return post(`bookings/${id}/cancel`,{},()=>{show();toast(t("已取消，当前记录移入历史订单","Cancelled and moved to your order history."))})},
  edit(id){s.editId=Number(id);s.shopScroll=window.scrollY;route("edit")},
  back(){backToShop()},
  relistYes(){return pendingRelist?.()},
@@ -281,40 +353,40 @@ const handlers={
    const render=()=>{
      const chosen=s.data.batches.filter(b=>s.picked.has(b.id)&&!b.hidden);
      if(!chosen.length)return null;
-     return M.shell(`删除 ${chosen.length} 个批次？`,`<p>${chosen.map(b=>esc(b.title)).join("、")}</p><p>删除后将从本店列表中移除，无法恢复。学生的订单记录和统计数据会保留。</p><div class="row end gap-top">${btn("保留","close","ghost pop")}${btn("确认删除","removePickedYes","solid danger pop bright")}</div>`);
+     return M.shell(t(`删除 ${chosen.length} 个批次？`,`Delete selected batches (${chosen.length})?`),`<p>${chosen.map(b=>esc(localize(b.title))).join(t("、",", "))}</p><p>${t("删除后将从本店列表中移除，无法恢复。学生的订单记录和统计数据会保留。","This permanently removes the listing from your store. Student orders and statistics are kept.")}</p><div class="row end gap-top">${btn(t("保留","Keep"),"close","ghost pop")}${btn(t("确认删除","Delete"),"removePickedYes","solid danger pop bright")}</div>`);
    };
    if(render())modal(render(),render);
  },
- removePickedYes(){const ids=[...s.picked];return post("batches/delete",{ids},()=>{s.picked.clear();s.selecting=false;show();toast(`已删除 ${ids.length} 个批次`)})},
+ removePickedYes(){const ids=[...s.picked];return post("batches/delete",{ids},()=>{s.picked.clear();s.selecting=false;show();toast(t(`已删除 ${ids.length} 个批次`,`Batches deleted · ${ids.length}`))})},
  withdraw(id){
    const render=()=>{
      const b=batch(Number(id));
      if(!b||b.withdrawnAt||now()>=ms(b.pickupEnd))return null;
      const people=b.reserved+b.offered+b.waiting;
-     return M.shell("下架该批次？",`<p>${esc(b.title)}</p><p>${people?`将取消 ${people} 位学生的预订或候补并发送消息，已付款项全额退回，不计入未取餐次数。`:"目前没有学生预订。"}下架后无法恢复。</p><div class="row end gap-top">${btn("保留","close","ghost pop")}${btn("确认下架","withdrawYes","solid danger pop amber",id)}</div>`);
+     return M.shell(t("下架该批次？","Withdraw this batch?"),`<p>${esc(localize(b.title))}</p><p>${people?t(`将取消 ${people} 位学生的预订或候补并发送消息，已付款项全额退回，不计入未取餐次数。`,`This cancels ${people} booking or waitlist request${people===1?"":"s"} and notifies the students. All payments will be refunded. No missed pickups will be recorded.`):t("目前没有学生预订。","There are no student bookings yet.")}下架后无法恢复。</p><div class="row end gap-top">${btn(t("保留","Keep"),"close","ghost pop")}${btn(t("确认下架","Withdraw"),"withdrawYes","solid danger pop amber",id)}</div>`);
    };
    if(render())modal(render(),render);
  },
- withdrawYes(id){return post(`batches/${id}/withdraw`,{},()=>{show();toast("已下架")})},
+ withdrawYes(id){return post(`batches/${id}/withdraw`,{},()=>{show();toast(t("已下架","Batch withdrawn"))})},
  remove(id){
    const render=()=>{
      const b=batch(Number(id));
      if(!b||b.hidden)return null;
-     return M.shell("删除该批次？",`<p>${esc(b.title)}</p><p>删除后将从本店列表中移除，无法恢复。学生的订单记录和统计数据会保留。</p><div class="row end gap-top">${btn("保留","close","ghost pop")}${btn("确认删除","removeYes","solid danger pop bright",id)}</div>`);
+     return M.shell(t("删除该批次？","Delete this batch?"),`<p>${esc(localize(b.title))}</p><p>${t("删除后将从本店列表中移除，无法恢复。学生的订单记录和统计数据会保留。","This permanently removes the listing from your store. Student orders and statistics are kept.")}</p><div class="row end gap-top">${btn(t("保留","Keep"),"close","ghost pop")}${btn(t("确认删除","Delete"),"removeYes","solid danger pop bright",id)}</div>`);
    };
    if(render())modal(render(),render);
  },
- removeYes(id){return post(`batches/${id}/delete`,{},()=>{show();toast("已删除")})},
+ removeYes(id){return post(`batches/${id}/delete`,{},()=>{show();toast(t("已删除","Batch deleted"))})},
  read(){
   const ids=s.data.notifications.filter(n=>!n.read).map(n=>n.id);
-  return post("notifications/read",{ids},()=>{show();toast("当前列表已标记为已读")});
+  return post("notifications/read",{ids},()=>{show();toast(t("当前列表已标记为已读","All messages marked as read"))});
  },
  clock(){modal(M.clock())},
  wallet(id){openWallet(id)},
  offerWallet(id){
    const o=s.data.bookings.find(o=>o.id===Number(id));
    if(o)openWallet(o.batchId,id);
-   else toast("订单状态已更新，请重新查看。",true);
+   else toast(t("订单状态已更新，请重新查看。","Order updated. Please check its status."),true);
  },
  topup(cents){
    if(role()!=="STUDENT"||!s.data.demo)return;
@@ -322,16 +394,16 @@ const handlers={
    if(batchId&&checkoutIssue(batch(batchId),offerId))return openWallet(batchId,offerId);
    return post("wallet/topup",{amountCents:Number(cents)},()=>{
      show();
-     if(!batchId){handlers.wallet();toast("充值成功");return}
+     if(!batchId){handlers.wallet();toast(t("充值成功","Wallet topped up"));return}
      const b=batch(batchId);
      if(checkoutIssue(b,offerId)||s.data.user.balanceCents<b.priceCents)return openWallet(batchId,offerId,true);
-     if(offerId){handlers.order(offerId);toast("充值成功，请确认递补并支付");return}
+     if(offerId){handlers.order(offerId);toast(t("充值成功，请确认递补并支付","Wallet topped up. Please confirm and pay for the offer."));return}
      handlers.detail(batchId,true);
    });
  },
  advance(value){return post("demo/advance",{minutes:Number(value)},()=>{if(["publish","edit","redeem"].includes(s.page)){redraw();tick()}else show();modal(M.clock())})},
- reset(){modal(M.shell("确定重置演示环境？",`<p>此操作会清空所有用户的预订并重置示例数据和时间，保留注册账号。现有预订无法恢复。</p><div class="row end gap-top">${btn("取消","close","ghost")}${btn("确认清除全部预订","resetYes","solid danger")}</div>`))},
- resetYes(){return post("demo/reset",{},()=>{route(home());toast("示例环境已重置")})}
+ reset(){modal(M.shell(t("确定重置演示环境？","Reset the demo?"),`<p>${t("此操作会清空所有用户的预订并重置示例数据和时间，保留注册账号。现有预订无法恢复。","This permanently clears everyone’s bookings and resets the demo data and clock. Registered accounts are kept.")}</p><div class="row end gap-top">${btn(t("取消","Cancel"),"close","ghost")}${btn(t("确认清除全部预订","Clear all bookings"),"resetYes","solid danger")}</div>`))},
+ resetYes(){return post("demo/reset",{},()=>{route(home());toast(t("示例环境已重置","Demo reset"))})}
 };
 function backToShop(){
  route("shop",false);
@@ -361,6 +433,7 @@ document.addEventListener("click",async e=>{
 });
 dialog.addEventListener("cancel",()=>{desired="";requestedBatch=null});
 function clearResult(){
+ lastRedemption=null;
  $("redeem-result")?.replaceChildren();
  $("redeem")?.querySelector(".error")?.remove();
  clearTimeout(toastTimer);
@@ -392,7 +465,7 @@ document.addEventListener("submit",async e=>{
  e.preventDefault();if(writing)return;
  const f=e.target,data=Object.fromEntries(new FormData(f));
  for(const k in data)if(k!=="password")data[k]=data[k].trim();
- if(Object.entries(data).some(([k,x])=>!x&&k!=="openAt"))return problem("请填写完整信息，不可只输入空格。");
+ if(Object.entries(data).some(([k,x])=>!x&&k!=="openAt"))return problem(t("请填写完整信息，不可只输入空格。","Complete all fields. Spaces alone are not accepted."));
  try{
  if(["login","register"].includes(f.id))return await post(f.id,data,loginDone);
  if(f.id==="advance")return await handlers.advance(data.minutes);
@@ -402,36 +475,36 @@ document.addEventListener("submit",async e=>{
    f.reset();
    return await post("pickups/redeem",data,null,result=>{
      if(!$("redeem-result"))return;
-     $("redeem-result").innerHTML=hint("<strong>领取成功 · "+esc(result.title)+"</strong>"+(result.paid?"已在线支付 ¥":"到店收款 ¥")+money(result.priceCents)+"，请将餐品交给学生。");
+     renderRedemption(result);
      document.querySelector("[name=pickupCode]").focus();
    });
  }
  if(["publish","edit","relist"].includes(f.id)){
   const old=f.id==="publish"?null:batch(s.editId);
-  if(f.id!=="publish"&&!old)return problem("该批次已无法编辑，请返回批次列表。");
+  if(f.id!=="publish"&&!old)return problem(t("该批次已无法编辑，请返回批次列表。","This batch can no longer be edited. Return to the batch list."));
   const body={};
   for(const field of ["title","category","description"])body[field]=data[field]??old[field];
   const ticks=[...f.querySelectorAll("[name=allergen]")];
   if(ticks[0].disabled)body.allergens=old.allergens;
   else{
    const picked=ticks.filter(t=>t.checked).map(t=>t.value);
-   if(!picked.length)return problem("请勾选过敏原；如没有，请选择「无已知过敏原」。");
+   if(!picked.length)return problem(t("请勾选过敏原；如没有，请选择「无已知过敏原」。","Select the allergens or choose “No known allergens”."));
    body.allergens=picked.filter(v=>v!=="其他").concat(picked.includes("其他")?[data.allergenOther]:[]).join("、");
-   if(body.allergens.length>150)return problem("过敏原说明过长，请精简。");
+   if(body.allergens.length>150)return problem(t("过敏原说明过长，请精简。","Shorten the allergen description to 150 characters or less."));
   }
   body.capacity=Number(data.capacity);
   body.priceCents=data.price===undefined?old.priceCents:Math.round(Number(data.price)*100);
   body.originalPriceCents=data.original===undefined?old.originalPriceCents:Math.round(Number(data.original)*100);
   for(const field of ["closeAt","pickupStart","pickupEnd"])body[field]=old&&(data[field]===undefined||data[field]===local(old[field]))?old[field]:new Date(data[field]+":00+08:00").toISOString();
   body.openAt=data.openAt===undefined?old.openAt:!data.openAt?null:old?.openAt&&data.openAt===local(old.openAt)?old.openAt:new Date(data.openAt+":00+08:00").toISOString();
-  if(body.openAt&&ms(body.openAt)>=ms(body.closeAt))return problem("开始预订时间须早于预订截止时间。");
-  if(body.priceCents>body.originalPriceCents)return problem("余餐价不能超过原价。");
-  if(!(now()<ms(body.closeAt)&&ms(body.closeAt)<=ms(body.pickupStart)&&ms(body.pickupStart)<ms(body.pickupEnd)))return problem("请确认截止时间晚于当前时间，且不晚于开始取餐时间。取餐结束须晚于开始。");
-  const send=()=>post(old?`batches/${old.id}/${f.id}`:"batches",body,()=>{if(f.id==="edit"){backToShop();toast("修改已保存")}else{s.shopAll=true;route("shop");toast(old?"已重新上架":"发布成功，学生已可以预订")}});
+  if(body.openAt&&ms(body.openAt)>=ms(body.closeAt))return problem(t("开始预订时间须早于预订截止时间。","Bookings must open before the cutoff."));
+  if(body.priceCents>body.originalPriceCents)return problem(t("余餐价不能超过原价。","The deal price cannot exceed the original price."));
+  if(!(now()<ms(body.closeAt)&&ms(body.closeAt)<=ms(body.pickupStart)&&ms(body.pickupStart)<ms(body.pickupEnd)))return problem(t("请确认截止时间晚于当前时间，且不晚于开始取餐时间。取餐结束须晚于开始。","The cutoff must be in the future and no later than pickup starts. Pickup must end after it starts."));
+  const send=()=>post(old?`batches/${old.id}/${f.id}`:"batches",body,()=>{if(f.id==="edit"){backToShop();toast(t("修改已保存","Changes saved"))}else{s.shopAll=true;route("shop");toast(old?t("已重新上架","Batch relisted"):t("发布成功，学生已可以预订","Published. Students can now book this batch."))}});
   const running=f.id==="relist"&&s.data.batches.find(b=>b.title===body.title&&!b.withdrawnAt&&ms(b.pickupEnd)>now());
   if(running){
    pendingRelist=send;
-   return modal(M.shell("同名餐品仍在进行中",`<p>${esc(running.title)} · 预订截止 ${stamp(running.closeAt)} · 取餐 ${slot(running,now())}</p><p>确定要再上架一份吗？</p><div class="row end gap-top">${btn("取消","close","ghost pop")}${btn("仍要上架","relistYes","solid pop")}</div>`));
+   return modal(M.shell(t("同名餐品仍在进行中","An active batch has the same name"),`<p>${esc(localize(running.title))} · ${t("预订截止","Cutoff")} ${stamp(running.closeAt)} · ${t("取餐","Pickup")} ${slot(running,now())}</p><p>${t("确定要再上架一份吗？","List another batch anyway?")}</p><div class="row end gap-top">${btn(t("取消","Cancel"),"close","ghost pop")}${btn(t("仍要上架","List anyway"),"relistYes","solid pop")}</div>`));
   }
   return await send();
  }
@@ -441,11 +514,12 @@ window.addEventListener("hashchange",()=>route(location.hash.slice(1)));
 async function poll(){
  if(writing||document.hidden)return;
  try{await refresh()}catch{
-   if(!stale&&!dialog.open)toast("同步暂时中断，正在重试。",true);
+   if(!stale&&!dialog.open)toast(t("同步暂时中断，正在重试。","Sync interrupted. Retrying…"),true);
    stale=true;
  }
 }
 document.addEventListener("visibilitychange",poll);
 setInterval(tick,1000);
 setInterval(poll,12000);
+syncLanguage();
 init();

@@ -1,5 +1,5 @@
-@import url("panels.css?v=market4");
-@import url("tasks.css?v=market4");
+@import url("panels.css?v=lang1");
+@import url("tasks.css?v=lang1");
 
 *{box-sizing:border-box}
 :root{
@@ -453,5 +453,123 @@ nav [aria-current]::after{content:"";height:3px;position:absolute;left:3px;right
   .tools:has(.quota) .clock:first-child svg{width:14px}
   .categories{gap:3px}
   .categories button{border-radius:9px}
+}
+/* The same button stays available while the toolbar is refreshed. */
+.utilities,#language{display:flex;align-items:center;flex:none}
+.utilities{margin-left:auto;gap:12px}
+#language{
+  gap:6px;justify-content:center;border-radius:18px;border:1px solid #d2e3d9;
+  min-width:66px;height:36px;padding:0 10px;font-weight:650;font-size:13px;
+  white-space:nowrap;color:var(--forest);background:white
+}
+#language:hover{color:var(--pine);border-color:#93c1aa;background:var(--mist)}
+#language:active{background:#d1eada}
+html:lang(en) .hero h1 span{margin-left:.2em}
+html:lang(en) .brush{bottom:-.26em}
+html:lang(en) .hero h1{font-size:clamp(30px,3.1vw,44px);letter-spacing:-.045em}
+html:lang(en) .hero .tagline{letter-spacing:0}
+html:lang(en) .btn,html:lang(en) .ticks span{white-space:normal;overflow-wrap:anywhere}
+html:lang(en) .card-bottom .btn{flex:none;white-space:nowrap}
+html:lang(en) .categories button{padding-inline:14px}
+html:lang(en) .numbers{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 18px}
+html:lang(en) .metrics span{overflow-wrap:anywhere}
+html:lang(en) .auth-links .btn{padding-inline:8px}
+html:lang(en) .details dt{max-width:9em}
+@media(max-width:1430px){
+  .toolbar:has(.quota){column-gap:22px}
+  .tools:has(.quota) .switch span{display:none}
+  .tools:has(.quota){gap:10px}
+}
+@media(max-width:1320px){
+  .tools:has(.quota) .profile .name,.tools:has(.quota) .wallet span{display:none}
+  .utilities{gap:8px}
+}
+@media(min-width:961px) and (max-width:1150px){
+  .toolbar:has(.quota){column-gap:16px}
+  .tools:has(.quota) .clock span,.tools:has(.quota) .profile svg{display:none}
+  .tools:has(.quota){gap:7px}
+  .tools .quota{font-size:12px}
+  .toolbar:has(.quota) nav{gap:14px}
+  html:lang(en) .toolbar:has(.quota) nav{font-size:14px}
+}
+@media(min-width:761px) and (max-width:1050px){
+  html:lang(en) .market-controls{grid-template-areas:"title only" "filters filters" "categories categories"}
+  html:lang(en) .filters{justify-self:stretch}
+  html:lang(en) .search{flex:1}
+  html:lang(en) .search input{width:100%}
+  html:lang(en) .categories{max-width:100%}
+  html:lang(en) .categories button{padding-inline:10px}
+}
+@media(max-width:960px){
+  html:lang(en) .hero h1{font-size:3.5vw}
+  html:lang(en) .tagline span{display:block}
+  .toolbar,.toolbar:has(.quota){column-gap:12px}
+}
+@media(max-width:760px){
+  .tools:has(.quota),.utilities{gap:6px}
+  html:lang(en) .hero h1{font-size:clamp(21px,3.65vw,27px)}
+  html:lang(en) .market-title{gap:4px}
+  html:lang(en) .market-controls h2{font-size:21px;gap:6px}
+  html:lang(en) .market-controls .only{font-size:12px;gap:5px}
+  html:lang(en) .market-controls{column-gap:6px}
+  html:lang(en) .categories button{padding-inline:9px}
+  html:lang(en) .sort select{max-width:148px}
+  html:lang(en) .task-actions .btn{white-space:nowrap}
+}
+@media(max-width:600px){
+  .toolbar,.toolbar:has(.quota){column-gap:6px}
+  html:lang(en) .hero{height:auto;min-height:145px;padding:12px 5%}
+  html:lang(en) .photo{aspect-ratio:2.32}
+  html:lang(en) .market-controls{margin-block:15px 12px;row-gap:9px}
+  html:lang(en) .copy .allergens{margin-block:8px 10px}
+  html:lang(en) .hero h1{display:block;line-height:1.03;font-size:clamp(23px,6.6vw,30px);margin:7px 0 10px}
+  html:lang(en) .hero h1 span{display:table;margin-left:0}
+  html:lang(en) .hero h1 .rays{display:none}
+  html:lang(en) .hero .tagline{max-width:44vw;font-size:12px;line-height:1.35}
+  html:lang(en) .categories{gap:3px}
+  html:lang(en) .categories button{padding:7px 0;font-size:clamp(10px,2.9vw,12px);letter-spacing:-.02em}
+  html:lang(en) .sort select{max-width:130px;padding-inline:30px 24px}
+  html:lang(en) .market-controls h2{font-size:clamp(16px,4.6vw,20px)}
+  html:lang(en) #clearFilters{font-size:12px}
+  html:lang(en) .store-stats td[data-label]::before{font-size:11px}
+  html:lang(en) .page-head .btn{padding-inline:12px}
+  html:lang(en) .card-bottom .btn{padding-inline:12px}
+  html:lang(en) .dish-heading{gap:7px}
+}
+@media(max-width:480px){
+  .tools:has(.quota),.utilities,.tools{gap:4px}
+  #language{min-width:39px;padding:0 6px;border-radius:10px;font-size:12px}
+  #language svg{display:none}
+  .toolbar .tools .switch,.toolbar .tools .clock:first-child{min-width:30px}
+  .toolbar .brand{font-size:17px;gap:4px}
+  html:lang(en) .market-controls{grid-template-columns:1fr auto}
+  html:lang(en) .sort select{max-width:123px}
+}
+@media(max-width:419px){
+  .toolbar .clock:first-child time{display:none}
+  .toolbar .clock:first-child{background:transparent;padding:0}
+  .toolbar .clock:first-child svg{width:17px}
+  .tools .btn{padding-inline:10px}
+  html:lang(en) #clearFilters{font-size:0;gap:0;padding-inline:6px}
+  html:lang(en) .market-title{gap:0}
+  html:lang(en) .card-bottom .btn{gap:5px}
+  html:lang(en) .task-actions .btn{font-size:13px}
+}
+@media(max-width:380px){
+  .toolbar:has(.profile) .brand>span{display:none}
+  .toolbar:has(.profile) .utilities{flex:1;justify-content:space-between}
+  .toolbar:has(.profile) .tools{flex:1;justify-content:space-evenly}
+  .toolbar:has(.profile) .tools .clock:first-child time{display:inline}
+  html:lang(en) .card-bottom .btn svg,html:lang(en) .task-actions .agenda-link svg{display:none}
+  html:lang(en) .price strong{font-size:21px}
+  html:lang(en) .copy h3{font-size:18px}
+  html:lang(en) .card-bottom .btn{font-size:13px}
+  html:lang(en) .task-actions .btn{font-size:12px}
+}
+@media(max-width:355px){
+  .toolbar .brand>span{display:none}
+  .toolbar:has(.profile) .tools .clock:first-child time{display:none}
+  .toolbar .utilities,.toolbar .tools{flex:1;justify-content:space-evenly}
+  html:lang(en) .sort select{max-width:110px}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
