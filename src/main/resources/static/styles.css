@@ -131,3 +131,13 @@ body.busy{cursor:wait}
 .btn.back-arrow{color:#165940;background:#fff;border-color:#165940;width:42px;height:42px;padding:0;align-items:center}
 .btn.back-arrow:hover{color:#fff;background:#165940}
 .box-card.sold .photo img{filter:grayscale(.85);opacity:.55}
+.clock.wallet{color:var(--pine);background:var(--mist)}.clock.wallet:hover{background:#e3ebe1}
+.ledger{list-style:none;padding:0;margin:18px 0 0;max-height:220px;overflow:auto}.ledger li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;border-top:1px solid #e3ebe1}.ledger small{display:block;color:#6b7f73}.ledger b.in{color:var(--pine)}.ledger b.out{color:#b45309}
+.clock.quota{color:#6d28d9;background:#ede9fe}.clock.quota:hover{background:#ddd6fe}.clock.quota .dots{letter-spacing:2px}.clock.quota.warn{color:#c2410c;background:#ffedd5}.clock.quota.stopped{color:#be123c;background:#fee2e2}
+.tabs+.metrics{margin-top:12px}.breakdown{margin:-10px 4px 14px;font-size:14px}.panel.pending{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:22px;padding:16px 24px;background:#fffbeb;border-color:#fde68a}.panel.pending b{font-size:24px;color:#b45309}.panel.pending small{color:var(--muted)}
+@media(min-width:561px){.tabs+.metrics{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.list-tools{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.bulk{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-left:auto;margin-bottom:12px;font-size:13px}.pick{width:20px;height:20px;flex:none;align-self:center;accent-color:var(--pine);cursor:pointer}
+.shop-card:has(.pick){cursor:pointer;user-select:none}.shop-card:has(.pick:checked){outline:2px solid var(--pine)}
+.allergens{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.allergens .tag{font-size:12px;font-weight:500;line-height:1.4;padding:3px 9px;border-radius:20px;color:#92400e;background:#fef3c7;border:1px solid #f59e0b;white-space:nowrap}.allergens .tag.maybe{background:#fff;border-style:dashed}.allergens .tag.none{color:var(--pine);background:var(--mist);border-color:var(--mist)}.details .allergens{margin-top:0;justify-content:flex-end}.box-card .copy{display:flex;flex-direction:column}.box-card .card-bottom{margin-top:auto}.box-card{display:flex;flex-direction:column}.box-card .copy{flex:1}
+.ghost.cancel-order{color:#e11d48;border-color:#e11d48;background:#fff}.ghost.cancel-order:hover{color:#fff;background:#e11d48}
+.message .mark{font-size:22px;line-height:1.2;flex:none;width:28px;text-align:center;opacity:.45}.message.unseen .mark{opacity:1}

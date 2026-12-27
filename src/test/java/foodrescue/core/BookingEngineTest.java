@@ -203,7 +203,6 @@ class BookingEngineTest {
         assertEquals(T.plusSeconds(480), row(b, batchId).offerUntil);
         assertEquals("WAITING", row(c, batchId).status);
         reject(409, "SOLD_OUT", () -> engine.reserve(d, batchId));
-        reject(409, "ALREADY_PARTICIPATED", () -> engine.waitlist(a, batchId));
 
         // No scheduler tick: the rejected request must commit the time-driven reassignment.
         clock.now = T.plusSeconds(480);
@@ -253,7 +252,6 @@ class BookingEngineTest {
         Booking active = row(b, batchId);
         reject(409, "OUTSIDE_PICKUP_WINDOW", () -> engine.redeem(baker, active.pickupCode));
         clock.now = T.plusSeconds(1200);
-        reject(409, "BATCH_CLOSED", () -> engine.cancel(b, active.id));
         clock.now = T.plusSeconds(1800);
         reject(409, "CODE_INACTIVE", () -> engine.redeem(baker, cancelled.pickupCode));
         reject(403, "WRONG_STORE", () -> engine.redeem(barista, active.pickupCode));
@@ -462,6 +460,105 @@ class BookingEngineTest {
         });
     }
 
+    @Test
+    void walletPaysOnBookingAndRefundsOnCancellationAndWithdrawal() {
+        long batchId = standardBatch(north);
+        tx.executeWithoutResult(status -> em.find(Account.class, a).balanceCents = 0);
+        reject(409, "INSUFFICIENT_BALANCE", () -> engine.reserve(a, batchId));
+        reject(400, "INVALID_AMOUNT", () -> engine.topUp(a, 50));
+        engine.topUp(a, 1000);
+        tx.executeWithoutResult(status -> assertEquals(1L, events("TOPUP")));
+        engine.reserve(a, batchId);
+        engine.reserve(a, batchId);
+        tx.executeWithoutResult(status -> assertEquals(310, em.find(Account.class, a).balanceCents));
+        long id = tx.execute(status -> row(a, batchId).id);
+        engine.cancel(a, id);
+        engine.cancel(a, id);
+        tx.executeWithoutResult(status -> assertEquals(1000, em.find(Account.class, a).balanceCents));
+
+        long other = standardBatch(north);
+        engine.reserve(a, other);
+        engine.withdraw(baker, other);
+        tx.executeWithoutResult(status -> assertEquals(1000, em.find(Account.class, a).balanceCents));
+        tx.executeWithoutResult(status -> assertEquals(2L, events("REFUND")));
+    }
+
+    @Test
+    void cancelledStudentsCanBookAgainAndRejoinAtTheBackOfTheQueue() {
+        long batchId = standardBatch(north);
+        engine.reserve(a, batchId);
+        Booking first = tx.execute(status -> row(a, batchId));
+        engine.cancel(a, first.id);
+        engine.reserve(a, batchId);
+        Booking again = tx.execute(status -> row(a, batchId));
+        assertEquals(first.id, again.id);
+        assertEquals("RESERVED", again.status);
+        assertNotEquals(first.pickupCode, again.pickupCode);
+        tx.executeWithoutResult(status -> assertEquals(100_000 - 690, em.find(Account.class, a).balanceCents));
+
+        engine.waitlist(b, batchId);
+        engine.waitlist(c, batchId);
+        engine.cancel(b, tx.execute(status -> row(b, batchId)).id);
+        engine.waitlist(b, batchId);
+        tx.executeWithoutResult(status -> assertTrue(row(b, batchId).queueNo > row(c, batchId).queueNo));
+    }
+
+    @Test
+    void refundShrinksAfterTheCutOffAndCancellingClosesBeforeServingEnds() {
+        Instant close = T.plusSeconds(600), start = T.plusSeconds(1200), end = T.plusSeconds(3600);
+        long half = batch(north, close, start, end);
+        long none = batch(north, close, start, end);
+        long late = batch(north, close, start, end);
+        engine.reserve(a, half);
+        engine.reserve(a, none);
+        engine.reserve(a, late);
+
+        clock.now = close;
+        engine.cancel(a, tx.execute(status -> row(a, half)).id);
+        tx.executeWithoutResult(status -> assertEquals(345, row(a, half).refundedCents));
+
+        clock.now = start;
+        engine.cancel(a, tx.execute(status -> row(a, none)).id);
+        tx.executeWithoutResult(status -> assertEquals(0, row(a, none).refundedCents));
+
+        clock.now = end.minusSeconds(900);
+        long id = tx.execute(status -> row(a, late)).id;
+        reject(409, "CANCEL_CLOSED", () -> engine.cancel(a, id));
+        tx.executeWithoutResult(status -> assertEquals(100_000 - 3 * 690 + 345, em.find(Account.class, a).balanceCents));
+    }
+
+    @Test
+    void finishedBatchesCanBeSoldAgainAndStayAsRecords() {
+        long batchId = standardBatch(north);
+        engine.reserve(a, batchId);
+        BatchForm form = new BatchForm("面包", "bread", "说明", "含小麦", 690, 1800, 3,
+                T.plusSeconds(7200), T.plusSeconds(7800), T.plusSeconds(9000));
+        reject(409, "CANNOT_RELIST", () -> engine.relist(baker, batchId, form));
+
+        clock.now = T.plusSeconds(3600);
+        long first = engine.relist(baker, batchId, form);
+        long second = engine.relist(baker, batchId, form);
+        assertNotEquals(first, second);
+        tx.executeWithoutResult(status -> {
+            assertNull(em.find(Batch.class, batchId).hiddenAt);
+            assertNull(em.find(Batch.class, batchId).relistedAt);
+        });
+    }
+
+    @Test
+    void severalFinishedBatchesAreDeletedTogetherOrNotAtAll() {
+        long one = standardBatch(north), two = standardBatch(north);
+        long live = batch(north, T.plusSeconds(7200), T.plusSeconds(7800), T.plusSeconds(9000));
+        clock.now = T.plusSeconds(3600);
+        reject(409, "BATCH_ACTIVE", () -> engine.hideAll(baker, java.util.List.of(one, live)));
+        tx.executeWithoutResult(status -> assertNull(em.find(Batch.class, one).hiddenAt));
+        engine.hideAll(baker, java.util.List.of(one, two));
+        tx.executeWithoutResult(status -> {
+            assertNotNull(em.find(Batch.class, one).hiddenAt);
+            assertNotNull(em.find(Batch.class, two).hiddenAt);
+        });
+    }
+
     private long store(String name) {
         Store store = new Store();
         store.name = name;
@@ -476,6 +573,7 @@ class BookingEngineTest {
         user.storeId = storeId;
         user.role = storeId == null ? "STUDENT" : "MERCHANT";
         user.passwordHash = "unused-in-service-tests";
+        user.balanceCents = 100_000;
         em.persist(user);
         return user.id;
     }

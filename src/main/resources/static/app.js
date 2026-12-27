@@ -1,4 +1,4 @@
-import {icon,esc,types,roleLabel,accounts,pic,money,ms,local,md,hm,stamp,today,slot,hint,empty,label,btn,link,title,metrics,rate,s,now,batch,active,own,role,home,states,price,block,policy,gallery,noAllergen} from "./helpers.js";
+import {icon,esc,types,roleLabel,accounts,pic,money,ms,local,md,hm,stamp,today,slot,hint,empty,label,btn,link,title,metrics,rate,s,now,batch,active,own,refundRate,role,home,states,price,block,policy,gallery,noAllergen} from "./helpers.js";
 
 import {toolbar,views,choices} from "./views.js";
 import * as M from "./modals.js";
@@ -7,7 +7,7 @@ import {evidenceBody,phase} from "./tasks.js";
 const $=id=>document.getElementById(id);
 const dialog=$("dialog"),main=$("main");
 let requestedBatch=null,toastTimer,serial=0,writing=false,desired="",revision="",stale=false;
-let livePanel=null,liveMarkup="",nextBoundary=Infinity;
+let pendingRelist=null,livePanel=null,liveMarkup="",nextBoundary=Infinity;
 const modal=(html,renderAgain=null)=>{
  livePanel=renderAgain;
  liveMarkup=html;
@@ -63,7 +63,7 @@ function scheduleBoundary(at){
  for(const b of s.data.batches){
   check(b.openAt);check(b.closeAt);check(b.pickupStart);check(b.pickupEnd);
  }
- for(const o of s.data.bookings)if(o.offerUntil)check(o.offerUntil);
+ for(const o of s.data.bookings){if(o.cancelUntil)check(o.cancelUntil);if(o.offerUntil)check(o.offerUntil)}
  if(block())check(s.data.eligibility.resumeAt);
 }
 function list(){
@@ -107,7 +107,7 @@ async function api(path,body){
 function version(data){
  const {now:clock,csrfToken,...rest}=data;
  const at=ms(clock);
- return JSON.stringify(rest)+local(clock).slice(0,10)+data.batches.map(b=>
+ return JSON.stringify(rest)+local(clock).slice(0,10)+data.bookings.map(o=>at<ms(o.cancelUntil||0)?"c":"-").join("")+data.batches.map(b=>
    b.openAt&&at<ms(b.openAt)?"u":at<ms(b.closeAt)?"0":at<ms(b.pickupStart)?"1":at<ms(b.pickupEnd)?"2":"3").join("");
 }
 function renderChanges(){
@@ -133,7 +133,7 @@ async function refresh(force=false){
  s.mine=new Map(data.bookings.map(o=>[o.batchId,o]));
  scheduleBoundary(ms(data.now));
  if(session){
-   Object.assign(s,{history:false,shopAll:true,eventFilter:"",q:"",category:"all",fast:false,order:"default"});
+   Object.assign(s,{history:false,shopAll:true,selecting:false,eventFilter:"",q:"",category:"all",fast:false,order:"default"});
    if(!force){desired="";requestedBatch=null}
    route(home());
    return;
@@ -201,8 +201,10 @@ const handlers={
  past(id){s.history=true;route("mine");const item=$("record-"+id);item?.focus({preventScroll:true});item?.scrollIntoView({block:"center"})},
  current(){s.history=false;show()},
  history(){s.history=true;show()},
- shopOpen(){s.shopAll=false;show()},
+ shopOpen(){s.shopAll=false;s.ended=false;show()},
+ shopEnded(){s.shopAll=false;s.ended=true;show()},
  shopAll(){s.shopAll=true;show()},
+ range(key){s.range=key;show()},
  rules(){modal(M.info())},
  login(){modal(M.login())},
  register(){modal(M.login(true))},
@@ -221,20 +223,37 @@ const handlers={
    const name=o.status==="WAITING"?"退出候补":o.status==="OFFERED"?"放弃资格":"取消预订";
    const render=()=>{
      const b=batch(o.batchId),current=b&&own(b);
-     if(!current||current.status!==o.status||phase(current,b)==="SETTLING"||now()>=ms(b.closeAt))return null;
-     return M.shell(name+"？",`<p>${esc(b.title)}</p><p>操作后将释放名额或移除排位，无法撤销。</p><div class="row end gap-top">${btn("保留","close","ghost")}${btn("确认"+name,"cancelYes","solid danger",id)}</div>`);
+     if(!current||current.status!==o.status||phase(current,b)==="SETTLING"||now()>=ms(current.cancelUntil||b.closeAt))return null;
+     return M.shell(name+"？",`<p>${esc(b.title)}</p><p>操作后将释放名额或移除排位，无法撤销。${current.paidCents==null?"":refundRate(b)?`¥${money(Math.floor(current.paidCents*refundRate(b)/100))} 将退回钱包（${refundRate(b)}%）。`:"取餐已开始，现在取消不退款，但不计入未取餐次数。"}</p><div class="row end gap-top">${btn("保留","close","ghost pop")}${btn("确认"+name,"cancelYes","solid danger pop bright",id)}</div>`);
    };
    if(render())modal(render(),render);
  },
  cancelYes(id){return post(`bookings/${id}/cancel`,{},()=>{show();toast("已取消，当前记录移入历史订单")})},
  edit(id){s.editId=Number(id);s.shopScroll=window.scrollY;route("edit")},
  back(){backToShop()},
+ relistYes(){return pendingRelist?.()},
+ select(){s.selecting=!s.selecting;s.picked.clear();show()},
+ pickAll(){
+  const ids=[...document.querySelectorAll("[data-pick]")].map(x=>Number(x.dataset.pick));
+  const all=ids.every(id=>s.picked.has(id));
+  for(const id of ids)all?s.picked.delete(id):s.picked.add(id);
+  show();
+ },
+ removePicked(){
+   const render=()=>{
+     const chosen=s.data.batches.filter(b=>s.picked.has(b.id)&&!b.hidden);
+     if(!chosen.length)return null;
+     return M.shell(`删除 ${chosen.length} 个批次？`,`<p>${chosen.map(b=>esc(b.title)).join("、")}</p><p>删除后将从本店列表中移除，无法恢复。学生的订单记录和统计数据会保留。</p><div class="row end gap-top">${btn("保留","close","ghost pop")}${btn("确认删除","removePickedYes","solid danger pop bright")}</div>`);
+   };
+   if(render())modal(render(),render);
+ },
+ removePickedYes(){const ids=[...s.picked];return post("batches/delete",{ids},()=>{s.picked.clear();s.selecting=false;show();toast(`已删除 ${ids.length} 个批次`)})},
  withdraw(id){
    const render=()=>{
      const b=batch(Number(id));
      if(!b||b.withdrawnAt||now()>=ms(b.pickupEnd))return null;
      const people=b.reserved+b.offered+b.waiting;
-     return M.shell("下架该批次？",`<p>${esc(b.title)}</p><p>${people?`将取消 ${people} 位学生的预订或候补并发送消息，不计入未取餐次数。`:"目前没有学生预订。"}下架后无法恢复。</p><div class="row end gap-top">${btn("保留","close","ghost pop")}${btn("确认下架","withdrawYes","solid danger pop amber",id)}</div>`);
+     return M.shell("下架该批次？",`<p>${esc(b.title)}</p><p>${people?`将取消 ${people} 位学生的预订或候补并发送消息，已付款项全额退回，不计入未取餐次数。`:"目前没有学生预订。"}下架后无法恢复。</p><div class="row end gap-top">${btn("保留","close","ghost pop")}${btn("确认下架","withdrawYes","solid danger pop amber",id)}</div>`);
    };
    if(render())modal(render(),render);
  },
@@ -253,6 +272,8 @@ const handlers={
   return post("notifications/read",{ids},()=>{show();toast("当前列表已标记为已读")});
  },
  clock(){modal(M.clock())},
+ wallet(){modal(M.wallet(),()=>role()==="STUDENT"?M.wallet():null)},
+ topup(cents){return post("wallet/topup",{amountCents:Number(cents)},()=>{show();handlers.wallet();toast("充值成功")})},
  advance(value){return post("demo/advance",{minutes:Number(value)},()=>{if(["publish","edit","redeem"].includes(s.page)){redraw();tick()}else show();modal(M.clock())})},
  reset(){modal(M.shell("确定重置演示环境？",`<p>此操作会清空所有用户的预订并重置示例数据和时间，保留注册账号。现有预订无法恢复。</p><div class="row end gap-top">${btn("取消","close","ghost")}${btn("确认清除全部预订","resetYes","solid danger")}</div>`))},
  resetYes(){return post("demo/reset",{},()=>{route(home());toast("示例环境已重置")})}
@@ -271,6 +292,8 @@ function request(id,path){
 }
 document.addEventListener("click",async e=>{
  if(e.target===dialog){const rect=dialog.getBoundingClientRect();if(e.clientX<rect.left||e.clientX>rect.right||e.clientY<rect.top||e.clientY>rect.bottom)handlers.close();return}
+ const pick=s.selecting&&e.target.closest(".shop-card")?.querySelector("[data-pick]");
+ if(pick&&e.target!==pick&&!e.target.closest("h3 button")){pick.click();return}
  const el=e.target.closest("[data-action],a[href^='#']");
  if(!el||writing)return;
  if(el.matches("a")){
@@ -297,6 +320,7 @@ document.addEventListener("change",e=>{
   const other=e.target.form.elements.allergenOther,open=ticks.some(t=>t.value==="其他"&&t.checked);
   other.hidden=other.disabled=!open;other.required=open;
  }
+ if(e.target.dataset.pick){const id=Number(e.target.dataset.pick);e.target.checked?s.picked.add(id):s.picked.delete(id);show()}
  if(e.target.id==="sort"){s.order=e.target.value;list()}
  if(e.target.id==="available"){s.fast=e.target.checked;list()}
  if(e.target.id==="eventFilter"){s.eventFilter=e.target.value;show()}
@@ -309,12 +333,13 @@ document.addEventListener("submit",async e=>{
  try{
  if(["login","register"].includes(f.id))return await post(f.id,data,loginDone);
  if(f.id==="advance")return await handlers.advance(data.minutes);
+ if(f.id==="topup")return await handlers.topup(Math.round(Number(data.amount)*100));
  if(f.id==="redeem"){
    clearResult();
    f.reset();
    return await post("pickups/redeem",data,null,result=>{
      if(!$("redeem-result"))return;
-     $("redeem-result").innerHTML=hint("<strong>领取成功 · "+esc(result.title)+"</strong>到店收款 ¥"+money(result.priceCents)+"，请将餐品交给学生。");
+     $("redeem-result").innerHTML=hint("<strong>领取成功 · "+esc(result.title)+"</strong>"+(result.paid?"已在线支付 ¥":"到店收款 ¥")+money(result.priceCents)+"，请将餐品交给学生。");
      document.querySelector("[name=pickupCode]").focus();
    });
  }
@@ -339,7 +364,13 @@ document.addEventListener("submit",async e=>{
   if(body.openAt&&ms(body.openAt)>=ms(body.closeAt))return problem("开始预订时间须早于预订截止时间。");
   if(body.priceCents>body.originalPriceCents)return problem("余餐价不能超过原价。");
   if(!(now()<ms(body.closeAt)&&ms(body.closeAt)<=ms(body.pickupStart)&&ms(body.pickupStart)<ms(body.pickupEnd)))return problem("请确认截止时间晚于当前时间，且不晚于开始取餐时间。取餐结束须晚于开始。");
-  return await post(old?`batches/${old.id}/${f.id}`:"batches",body,()=>{if(f.id==="edit"){backToShop();toast("修改已保存")}else{s.shopAll=true;route("shop");toast(old?"已重新上架":"发布成功，学生已可以预订")}});
+  const send=()=>post(old?`batches/${old.id}/${f.id}`:"batches",body,()=>{if(f.id==="edit"){backToShop();toast("修改已保存")}else{s.shopAll=true;route("shop");toast(old?"已重新上架":"发布成功，学生已可以预订")}});
+  const running=f.id==="relist"&&s.data.batches.find(b=>b.title===body.title&&!b.withdrawnAt&&ms(b.pickupEnd)>now());
+  if(running){
+   pendingRelist=send;
+   return modal(M.shell("同名餐品仍在进行中",`<p>${esc(running.title)} · 预订截止 ${stamp(running.closeAt)} · 取餐 ${slot(running,now())}</p><p>确定要再上架一份吗？</p><div class="row end gap-top">${btn("取消","close","ghost pop")}${btn("仍要上架","relistYes","solid pop")}</div>`));
+  }
+  return await send();
  }
  }catch(err){problem(err.message)}
 });

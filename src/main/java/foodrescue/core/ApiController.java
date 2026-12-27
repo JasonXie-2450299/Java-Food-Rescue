@@ -19,6 +19,8 @@ public class ApiController {
         @NotBlank @Size(min=8,max=64) String password, @NotBlank @Size(max=24) String name) {}
     public record Ticket(@NotBlank String pickupCode) {}
     public record Jump(int minutes) {}
+    public record TopUp(int amountCents) {}
+    public record Selection(@NotEmpty @Size(max=200) List<@NotNull @Positive Long> ids) {}
     public record ReadNotices(@Size(max=60) List<@NotNull @Positive Long> ids) {}
 
     private final AccountRepository accounts;
@@ -101,6 +103,13 @@ public class ApiController {
     }
 
     @RequireRole("MERCHANT")
+    @PostMapping("/batches/delete")
+    public Map<String,Boolean> deleteMany(@Valid @RequestBody Selection body) {
+        engine.hideAll(actor().id,body.ids());
+        return OK;
+    }
+
+    @RequireRole("MERCHANT")
     @PostMapping("/batches/{id}/edit")
     public Map<String,Boolean> edit(@PathVariable long id, @Valid @RequestBody BatchForm form) {
         engine.edit(actor().id,id,form);
@@ -138,6 +147,14 @@ public class ApiController {
     @PostMapping("/bookings/{id}/confirm")
     public Map<String,Boolean> confirm(@PathVariable long id) {
         engine.confirm(actor().id,id);
+        return OK;
+    }
+
+    @RequireRole("STUDENT")
+    @PostMapping("/wallet/topup")
+    public Map<String,Boolean> topUp(@RequestBody TopUp body) {
+        if (!demo.enabled()) throw new RuleViolation(403,"DEMO_ONLY","模拟充值仅在演示环境可用");
+        engine.topUp(actor().id,body.amountCents());
         return OK;
     }
 

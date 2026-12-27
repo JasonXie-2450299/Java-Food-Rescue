@@ -38,6 +38,9 @@ public class BookingEngine {
     private static final String WAITING = "WAITING", OFFERED = "OFFERED", RESERVED = "RESERVED",
             PICKED_UP = "PICKED_UP", CANCELLED = "CANCELLED", EXPIRED = "EXPIRED", NO_SHOW = "NO_SHOW";
     private static final Duration OFFER_DURATION = Duration.ofMinutes(5);
+    private static final Duration CANCEL_MARGIN = Duration.ofMinutes(15);
+    private static final String WITHDRAWN_REASON = "商家已下架";
+    private static final int MAX_TOPUP_CENTS = 50_000, MAX_BALANCE_CENTS = 200_000;
     private static final DateTimeFormatter LOCAL_TIME = DateTimeFormatter
             .ofPattern("yyyy-MM-dd HH:mm:ss").withZone(ZoneId.of("Asia/Shanghai"));
 
@@ -61,6 +64,25 @@ public class BookingEngine {
         reminders.issueDue(round.now);
     }
 
+    public void topUp(long userId, int amountCents) {
+        Round round = begin();
+        Account student = requireRole(userId, "STUDENT");
+        em.refresh(student);
+        if (amountCents < 100 || amountCents > MAX_TOPUP_CENTS) {
+            throw new RuleViolation(400, "INVALID_AMOUNT", "单次充值金额为 ¥1 至 ¥500。");
+        }
+        if (student.balanceCents + amountCents > MAX_BALANCE_CENTS) {
+            throw conflict("BALANCE_LIMIT", "钱包余额最多为 ¥2000。");
+        }
+        round.record(student, null, "TOPUP", "钱包充值", amountCents);
+        BookingEvent event = new BookingEvent();
+        event.studentId = userId;
+        event.type = "TOPUP";
+        event.detail = "充值 ¥%.2f 已到账，当前余额 ¥%.2f。".formatted(amountCents / 100.0, student.balanceCents / 100.0);
+        event.createdAt = round.now;
+        em.persist(event);
+    }
+
     public void reserve(long userId, long batchId) {
         apply(userId, batchId, false);
     }
@@ -82,14 +104,19 @@ public class BookingEngine {
         round.requireEligible(userId);
         round.requireOpen(batch);
         List<Booking> rows = round.rows(batchId);
+        Booking previous = null;
         for (Booking row : rows) {
             if (row.studentId != userId) {
+                continue;
+            }
+            if (CANCELLED.equals(row.status)) {
+                previous = row;
                 continue;
             }
             // A repeat request must not change the original queue position or pickup code.
             if (joinQueue && row.fromWaitlist && active(row)) return;
             if (!joinQueue && RESERVED.equals(row.status)) return;
-            throw conflict("ALREADY_PARTICIPATED", "每人每批只能参与一次，请查看我的预订。");
+            throw conflict("ALREADY_PARTICIPATED", "你已参与过该批次，请查看我的预订。");
         }
         int free = round.remaining(batch);
         if (joinQueue && free > 0) {
@@ -99,19 +126,28 @@ public class BookingEngine {
             throw conflict("SOLD_OUT", "本批次已售罄，可以选择加入候补。");
         }
 
-        Booking row = new Booking();
+        if (!joinQueue) round.requireFunds(userId, batch.priceCents);
+
+        Booking row = previous == null ? new Booking() : previous;
         row.studentId = userId;
         row.batchId = batchId;
         row.createdAt = row.updatedAt = round.now;
         row.fromWaitlist = joinQueue;
         row.status = joinQueue ? WAITING : RESERVED;
+        row.queueNo = null;
+        row.pickupCode = null;
+        row.offerUntil = null;
+        row.reason = null;
+        row.paidCents = null;
+        row.refundedCents = null;
         if (joinQueue) {
             row.queueNo = rows.stream().map(b -> b.queueNo).filter(Objects::nonNull)
                     .mapToLong(Long::longValue).max().orElse(0) + 1;
         } else {
             row.pickupCode = newPickupCode();
         }
-        em.persist(row);
+        if (previous == null) em.persist(row);
+        if (!joinQueue) round.charge(row, batch);
         round.log(row, joinQueue ? "已加入候补，排队序号为 " + row.queueNo + "。"
                 : "预订成功，请在取餐时段到店领取。");
     }
@@ -121,7 +157,11 @@ public class BookingEngine {
         Booking row = ownedBooking(userId, bookingId);
         if (CANCELLED.equals(row.status)) return;
         Batch batch = round.batch(row.batchId);
-        round.requireOpen(batch);
+        if (!RESERVED.equals(row.status)) {
+            round.requireOpen(batch);
+        } else if (!round.now.isBefore(cancelUntil(batch))) {
+            throw conflict("CANCEL_CLOSED", "已超过可取消时间，请按时领取。");
+        }
         String reason = switch (row.status) {
             case WAITING -> "已退出候补";
             case OFFERED -> "已放弃递补资格";
@@ -130,6 +170,11 @@ public class BookingEngine {
         };
         round.transition(row, CANCELLED, reason, reason + "。");
         round.allocate(batch);
+    }
+
+    static Instant cancelUntil(Batch batch) {
+        Instant late = batch.pickupEnd.minus(CANCEL_MARGIN);
+        return late.isAfter(batch.closeAt) ? late : batch.closeAt;
     }
 
     public void withdraw(long userId, long batchId) {
@@ -149,27 +194,36 @@ public class BookingEngine {
         batch.withdrawnAt = round.now;
         for (Booking row : round.rows(batchId)) {
             if (active(row)) {
-                round.transition(row, CANCELLED, "商家已下架",
+                round.transition(row, CANCELLED, WITHDRAWN_REASON,
                         "商家已下架该餐品，你的预订或候补已取消，不计入未取餐次数。");
             }
         }
     }
 
     public void hide(long userId, long batchId) {
+        hideAll(userId, List.of(batchId));
+    }
+
+    public void hideAll(long userId, List<Long> batchIds) {
         Round round = begin();
         Account merchant = requireRole(userId, "MERCHANT");
-        Batch batch = round.batch(batchId);
-        if (batch == null) {
-            throw new RuleViolation(404, "BATCH_NOT_FOUND", "找不到该批次。");
+        List<Batch> batches = new ArrayList<>();
+        for (long batchId : batchIds) {
+            Batch batch = round.batch(batchId);
+            if (batch == null) {
+                throw new RuleViolation(404, "BATCH_NOT_FOUND", "找不到该批次。");
+            }
+            if (merchant.storeId == null || !merchant.storeId.equals(batch.storeId)) {
+                throw new RuleViolation(403, "WRONG_STORE", "只能删除本店的批次。");
+            }
+            if (batch.hiddenAt == null && batch.withdrawnAt == null && round.now.isBefore(batch.pickupEnd)) {
+                throw conflict("BATCH_ACTIVE", "该批次仍在进行中，请先下架。");
+            }
+            batches.add(batch);
         }
-        if (merchant.storeId == null || !merchant.storeId.equals(batch.storeId)) {
-            throw new RuleViolation(403, "WRONG_STORE", "只能删除本店的批次。");
+        for (Batch batch : batches) {
+            if (batch.hiddenAt == null) batch.hiddenAt = round.now;
         }
-        if (batch.hiddenAt != null) return;
-        if (batch.withdrawnAt == null && round.now.isBefore(batch.pickupEnd)) {
-            throw conflict("BATCH_ACTIVE", "该批次仍在进行中，请先下架。");
-        }
-        batch.hiddenAt = round.now;
     }
 
     public void edit(long userId, long batchId, BatchForm form) {
@@ -220,14 +274,17 @@ public class BookingEngine {
         if (merchant.storeId == null || !merchant.storeId.equals(old.storeId)) {
             throw new RuleViolation(403, "WRONG_STORE", "只能重新上架本店的批次。");
         }
-        if (old.withdrawnAt == null || old.hiddenAt != null || old.relistedAt != null || !round.now.isBefore(old.pickupEnd)) {
+        boolean ended = !round.now.isBefore(old.pickupEnd);
+        if (old.hiddenAt != null || (!ended && (old.withdrawnAt == null || old.relistedAt != null))) {
             throw conflict("CANNOT_RELIST", "该批次无法重新上架，请刷新列表。");
         }
         Batch next = form.toEntity(old.storeId, round.now);
         em.persist(next);
-        old.relistedAt = round.now;
-        if (round.rows(batchId).stream().noneMatch(row -> PICKED_UP.equals(row.status))) {
-            old.hiddenAt = round.now;
+        if (!ended) {
+            old.relistedAt = round.now;
+            if (round.rows(batchId).stream().noneMatch(row -> PICKED_UP.equals(row.status))) {
+                old.hiddenAt = round.now;
+            }
         }
         return next.id;
     }
@@ -242,11 +299,14 @@ public class BookingEngine {
         if (!OFFERED.equals(row.status)) {
             throw conflict("OFFER_UNAVAILABLE", "当前没有可确认的递补资格。");
         }
+        Batch batch = round.batch(row.batchId);
+        round.requireFunds(userId, batch.priceCents);
         row.pickupCode = newPickupCode();
+        round.charge(row, batch);
         round.transition(row, RESERVED, null, "递补已确认，请在取餐时段到店领取。");
     }
 
-    public record Receipt(boolean ok, String title, int priceCents) {}
+    public record Receipt(boolean ok, String title, int priceCents, boolean paid) {}
 
     public Receipt redeem(long userId, String pickupCode) {
         Round round = begin();
@@ -281,7 +341,7 @@ public class BookingEngine {
         }
         em.refresh(row); // bulk JPQL bypasses the persistence context
         round.log(row, "已到店领取，取餐码已核销。");
-        return new Receipt(true,batch.title,batch.priceCents);
+        return new Receipt(true,batch.title,batch.priceCents,row.paidCents != null);
     }
 
     private Account requireRole(long userId, String role) {
@@ -377,7 +437,7 @@ public class BookingEngine {
                 Decision atEnd = policy.evaluate(history.get(row.studentId), end);
                 String text = "取餐时段已结束，未按时领取。";
                 if (atEnd.canBook()) {
-                    text += "本轮累计未取餐 " + atEnd.countedNoShows() + " 次，请在预订截止前及时取消。";
+                    text += "本轮累计未取餐 " + atEnd.countedNoShows() + " 次，无法到店时请提前取消。";
                 } else {
                     Instant resume = atEnd.resumeAt().orElseThrow();
                     interruptedUntil.put(row.studentId, resume);
@@ -477,12 +537,56 @@ public class BookingEngine {
             }
         }
 
+        void requireFunds(long userId, int cents) {
+            Account student = em.find(Account.class, userId);
+            em.refresh(student);
+            if (student.balanceCents < cents) {
+                throw conflict("INSUFFICIENT_BALANCE", "钱包余额不足，请先充值。");
+            }
+        }
+
+        void charge(Booking row, Batch batch) {
+            row.paidCents = batch.priceCents;
+            record(em.find(Account.class, row.studentId), row.id, "PAYMENT", batch.title, -batch.priceCents);
+        }
+
+        void record(Account student, Long bookingId, String type, String title, int cents) {
+            student.balanceCents += cents;
+            WalletEntry entry = new WalletEntry();
+            entry.studentId = student.id;
+            entry.bookingId = bookingId;
+            entry.type = type;
+            entry.title = title;
+            entry.amountCents = cents;
+            entry.balanceCents = student.balanceCents;
+            entry.createdAt = now;
+            em.persist(entry);
+        }
+
         void transition(Booking row, String status, String reason, String detail) {
+            int refund = 0;
+            if (CANCELLED.equals(status) && row.paidCents != null && row.refundedCents == null) {
+                Batch batch = batch(row.batchId);
+                int percent = WITHDRAWN_REASON.equals(reason) || now.isBefore(batch.closeAt) ? 100
+                        : now.isBefore(batch.pickupStart) ? 50 : 0;
+                row.refundedCents = row.paidCents * percent / 100;
+                if (row.refundedCents > 0) {
+                    Account student = em.find(Account.class, row.studentId);
+                    em.refresh(student);
+                    record(student, row.id, "REFUND", batch.title, row.refundedCents);
+                    refund = row.refundedCents;
+                } else {
+                    detail += "取餐已开始，本次不退款，不计入未取餐次数。";
+                }
+            }
             row.status = status;
             row.updatedAt = now;
             row.reason = reason;
             if (!OFFERED.equals(status)) row.offerUntil = null;
             log(row, detail);
+            if (refund > 0) {
+                events.record(row, "REFUND", "【%s】退款 ¥%.2f 已到账钱包。".formatted(batch(row.batchId).title, refund / 100.0), now);
+            }
         }
 
         void log(Booking row, String detail) {

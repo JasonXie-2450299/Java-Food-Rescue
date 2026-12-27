@@ -22,4 +22,6 @@ public class Booking {
     @Column(nullable=false) public Instant updatedAt;
     public Instant pickupAt;
     public boolean fromWaitlist;
+    public Integer paidCents;
+    public Integer refundedCents;
 }

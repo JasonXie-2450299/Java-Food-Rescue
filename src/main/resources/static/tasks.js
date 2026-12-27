@@ -65,10 +65,10 @@ export function evidenceBody(){
 export function messageRow(n){
   const order=s.data.bookings.find(o=>o.id===n.bookingId);
   const status=order?phase(order,batch(order.batchId)):null;
-  const category=n.type==="PICKUP_REMINDER"?"取餐提醒":states[n.type]||"预订通知";
+  const category=n.type==="PICKUP_REMINDER"?"取餐提醒":n.type==="REFUND"?"退款到账":n.type==="TOPUP"?"充值到账":states[n.type]||"预订通知";
   const action=order?btn("查看订单 "+icon("arrow",15),"order","compact link",order.id):"";
   return `<article class="message ${n.read?"":"unseen"}">
-    <div class="dot"></div><div class="message-body"><div class="message-head">
+    <div class="mark" aria-hidden="true">${n.type==="REFUND"||n.type==="TOPUP"?"💵":"🍚"}</div><div class="message-body"><div class="message-head">
       <b>${category}</b><small>${stamp(n.createdAt)}</small></div>
       <p>${esc(n.message)}</p>
       ${order?`<div class="message-order"><small>#${order.id} · 当前${phaseNames[status]}</small>${action}</div>`:""}

@@ -13,13 +13,16 @@ import java.util.stream.Collectors;
 /** Browser projection. Never serialize accounts, unmasked booking entities or other students' records. */
 @Service
 public class Dashboard {
-    public record UserView(Long id, String username, String name, String role, Long storeId, String storeName) {}
+    public record UserView(Long id, String username, String name, String role, Long storeId, String storeName, int balanceCents) {}
     public record BatchView(Long id, Long storeId,String storeName,String location,String title,String category,
         String description,String allergens,int priceCents,int originalPriceCents,int capacity,Instant closeAt,
         Instant pickupStart,Instant pickupEnd,int available,int waiting,int offered,int reserved,int pickedUp,int noShow,
         Instant withdrawnAt,boolean hidden,Instant openAt,boolean relisted) {}
     public record MyBooking(Long id,Long batchId,String status,Integer position,Instant offerUntil,String pickupCode,
-                            String reason,Instant createdAt,boolean fromWaitlist) {}
+                            String reason,Instant createdAt,boolean fromWaitlist,
+                            Integer paidCents,Integer refundedCents,Instant cancelUntil) {}
+    public record WalletLine(Long id,String type,String title,int amountCents,int balanceCents,Instant createdAt) {}
+    public record Sale(String type,int cents,Instant at) {}
     public record Message(Long id,String message,Instant createdAt,boolean read,Long bookingId,String type) {}
     public record Eligibility(boolean canBook,int countedNoShows,Instant resumeAt,List<Long> roundBookingIds) {
         static Eligibility from(NoShowPolicy.Assessment assessment) {
@@ -32,7 +35,7 @@ public class Dashboard {
     public record StoreStats(String storeName,int published,int pickedUp,int waitlistPickups,int noShows) {}
     public record Stats(int published,int pickedUp,int waitlistPickups,int noShows,List<StoreStats> stores) {}
     public record Page(Instant now,String csrfToken,boolean demo,FoodRescueApplication.PolicySettings policy,UserView user,Eligibility eligibility,
-            List<BatchView> batches,List<MyBooking> bookings,List<Message> notifications,List<Audit> events,Stats stats) {}
+            List<BatchView> batches,List<MyBooking> bookings,List<WalletLine> wallet,List<Sale> sales,List<Message> notifications,List<Audit> events,Stats stats) {}
 
     private final EntityManager em;
     private final Clock clock;
@@ -74,7 +77,7 @@ public class Dashboard {
         boolean student=user!=null && "STUDENT".equals(user.role);
         boolean admin=user!=null && "ADMIN".equals(user.role);
         UserView view=user==null ? null : new UserView(user.id,user.username,user.name,user.role,
-                user.storeId,merchant?stores.get(user.storeId).name:null);
+                user.storeId,merchant?stores.get(user.storeId).name:null,user.balanceCents);
 
         List<Batch> rows;
         if (admin) rows=batches.findAllByOrderByIdAsc();
@@ -89,8 +92,10 @@ public class Dashboard {
         Map<Long,Count> counts=countsFor(rows);
         List<BatchView> cards=new ArrayList<>();
         Map<Long,Instant> ends=new HashMap<>();
+        Map<Long,Instant> cancelLimits=new HashMap<>();
         for (Batch b:rows) {
             ends.put(b.id,b.pickupEnd);
+            cancelLimits.put(b.id,BookingEngine.cancelUntil(b));
             Count c=counts.computeIfAbsent(b.id,ignored->new Count());
             Store store=stores.get(b.storeId);
             int available=b.withdrawnAt==null && now.isBefore(b.closeAt)?Math.max(0,b.capacity-c.offered-c.reserved-c.picked):0;
@@ -101,6 +106,12 @@ public class Dashboard {
 
         List<MyBooking> mine=new ArrayList<>();
         List<Message> messages=new ArrayList<>();
+        List<WalletLine> wallet=new ArrayList<>();
+        if (student) {
+            for (WalletEntry w:em.createQuery("select w from WalletEntry w where w.studentId=:id order by w.id desc",WalletEntry.class)
+                    .setParameter("id",userId).setMaxResults(20).getResultList())
+                wallet.add(new WalletLine(w.id,w.type,w.title,w.amountCents,w.balanceCents,w.createdAt));
+        }
         Eligibility eligibility=null;
         if (student) {
             List<NoShowPolicy.NoShow> history=new ArrayList<>();
@@ -109,7 +120,8 @@ public class Dashboard {
                 if ("NO_SHOW".equals(b.status)) history.add(new NoShowPolicy.NoShow(b.id.toString(),ends.get(b.batchId)));
                 boolean validCode="RESERVED".equals(b.status) && now.isBefore(ends.get(b.batchId));
                 mine.add(new MyBooking(b.id,b.batchId,b.status,positions.get(b.id),b.offerUntil,
-                    validCode?b.pickupCode:null,b.reason,b.createdAt,b.fromWaitlist));
+                    validCode?b.pickupCode:null,b.reason,b.createdAt,b.fromWaitlist,b.paidCents,b.refundedCents,
+                    "RESERVED".equals(b.status)?cancelLimits.get(b.batchId):null));
             }
             eligibility=Eligibility.from(policy.assess(history,now));
             for (Object[] r:em.createQuery("""
@@ -142,7 +154,28 @@ public class Dashboard {
             stats=new Stats(total,pickedUp,converted,missed,perStore);
         }
         return new Page(now,token,demo.enabled() && (user==null || user.demoAccount),settings,
-                view,eligibility,cards,mine,messages,events,stats);
+                view,eligibility,cards,mine,wallet,merchant?salesFor(user.storeId):List.of(),messages,events,stats);
+    }
+
+    // Amounts only: the shop never receives who paid.
+    private List<Sale> salesFor(Long storeId) {
+        List<Sale> sales=new ArrayList<>();
+        for (Object[] r:em.createQuery("""
+                select b.status,b.paidCents,b.refundedCents,b.pickupAt,b.updatedAt
+                from Booking b join Batch f on f.id=b.batchId
+                where f.storeId=:store and b.paidCents is not null
+                """,Object[].class).setParameter("store",storeId).getResultList()) {
+            String status=(String)r[0];
+            int kept=(Integer)r[1]-(r[2]==null?0:(Integer)r[2]);
+            if (kept>0) sales.add(new Sale(status,kept,(Instant)("PICKED_UP".equals(status)?r[3]:r[4])));
+        }
+        for (Object[] r:em.createQuery("""
+                select w.amountCents,w.createdAt from WalletEntry w
+                join Booking b on b.id=w.bookingId join Batch f on f.id=b.batchId
+                where f.storeId=:store and w.type='REFUND'
+                """,Object[].class).setParameter("store",storeId).getResultList())
+            sales.add(new Sale("REFUND",(Integer)r[0],(Instant)r[1]));
+        return sales;
     }
 
     // Limit the aggregation to visible batches, including the student's own history.

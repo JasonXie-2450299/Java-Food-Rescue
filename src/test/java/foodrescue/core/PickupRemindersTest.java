@@ -36,6 +36,7 @@ class PickupRemindersTest {
         long student = accounts.findByUsername("lin").orElseThrow().id;
         batch = em.createQuery("select f from Batch f where f.title = '晚间面包盲盒'", Batch.class)
                 .getSingleResult();
+        engine.topUp(student, 5000);
         engine.reserve(student, batch.id);
         booking = em.createQuery("select b from Booking b where b.studentId = :id", Booking.class)
                 .setParameter("id", student).getSingleResult();
