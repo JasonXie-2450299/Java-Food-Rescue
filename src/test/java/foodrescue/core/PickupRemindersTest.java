@@ -77,6 +77,15 @@ class PickupRemindersTest {
     }
 
     @Test
+    void earlyPickupSkipsTheSuggestedTimeReminderAndNeverBecomesAMiss() {
+        engine.redeem(accounts.findByUsername("bakery").orElseThrow().id, booking.pickupCode);
+        data.advance(30);
+        assertTrue(reminders().isEmpty());
+        data.advance(30);
+        assertEquals("PICKED_UP", em.find(Booking.class, booking.id).status);
+    }
+
+    @Test
     void redemptionSuppressesAnUndeliveredReminder() {
         data.advance(30);
         BookingEvent event = reminders().get(0);

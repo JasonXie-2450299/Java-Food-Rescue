@@ -570,10 +570,10 @@
                     }
                   },
                   "INVALID_WINDOW": {
-                    "summary": "截止时间须晚于现在，且不得晚于取餐开始时间，取餐结束须晚于开始时间",
+                    "summary": "预订截止时间须晚于现在，推荐取餐时间不得早于预订截止时间，取餐截止时间须晚于推荐取餐时间",
                     "value": {
                       "code": "INVALID_WINDOW",
-                      "message": "截止时间须晚于现在，且不得晚于取餐开始时间，取餐结束须晚于开始时间",
+                      "message": "预订截止时间须晚于现在，推荐取餐时间不得早于预订截止时间，取餐截止时间须晚于推荐取餐时间",
                       "resumeAt": null
                     }
                   }
@@ -1070,7 +1070,7 @@
         ],
         "summary": "核销本店取餐码",
         "operationId": "redeemPickup",
-        "description": "商家。线下收款后提交。仅在 pickupStart ≤ now < pickupEnd 时对本店 RESERVED 记录核销一次，核销成功后状态为 PICKED_UP。取餐时限已过的预订会先转为 NO_SHOW。",
+        "description": "商家可从直接预订或递补确认支付成功起，到 pickupEnd 之前核销本店的 RESERVED 订单，无需等待 pickupStart。核销后状态为 PICKED_UP，不会重复扣款。到达 pickupEnd 仍未核销的预订会先转为 NO_SHOW。",
         "requestBody": {
           "required": true,
           "description": "请使用学生本人 state 中仍处于 RESERVED 状态的 pickupCode。",
@@ -1087,7 +1087,7 @@
         },
         "responses": {
           "200": {
-            "description": "已完成核销。返回餐品名称及应收金额，金额单位为分。",
+            "description": "已完成核销。返回餐品名称、价格（分）及是否已支付。",
             "content": {
               "application/json": {
                 "schema": {
@@ -1096,7 +1096,8 @@
                 "example": {
                   "ok": true,
                   "title": "晚间面包盲盒",
-                  "priceCents": 690
+                  "priceCents": 690,
+                  "paid": true
                 }
               }
             }
@@ -1188,7 +1189,7 @@
             }
           },
           "409": {
-            "description": "请先刷新页面状态，再根据当前记录决定下一步。错误码包括 ALREADY_PICKED_UP、CODE_INACTIVE、OUTSIDE_PICKUP_WINDOW、DUPLICATE。",
+            "description": "请先刷新页面状态，再根据当前记录决定下一步。错误码包括 ALREADY_PICKED_UP、CODE_INACTIVE、DUPLICATE。",
             "content": {
               "application/json": {
                 "schema": {
@@ -1208,14 +1209,6 @@
                     "value": {
                       "code": "CODE_INACTIVE",
                       "message": "取餐码已失效。",
-                      "resumeAt": null
-                    }
-                  },
-                  "OUTSIDE_PICKUP_WINDOW": {
-                    "summary": "当前不在取餐时段内。",
-                    "value": {
-                      "code": "OUTSIDE_PICKUP_WINDOW",
-                      "message": "当前不在取餐时段内。",
                       "resumeAt": null
                     }
                   },
@@ -1780,7 +1773,7 @@
           "priceCents": {
             "type": "integer",
             "format": "int32",
-            "description": "每份到店应付金额，以人民币分计。",
+            "description": "每份预订价格，以人民币分计。",
             "minimum": 1,
             "maximum": 1000000
           },
@@ -1805,7 +1798,7 @@
           },
           "pickupStart": {
             "type": "string",
-            "description": "允许开始核销的时刻，包含该时刻。",
+            "description": "推荐取餐时间。用于未领取提醒和半额退款的截止判断，已确认订单可提前核销。",
             "format": "date-time"
           },
           "pickupEnd": {
@@ -1883,7 +1876,8 @@
         "required": [
           "ok",
           "title",
-          "priceCents"
+          "priceCents",
+          "paid"
         ],
         "properties": {
           "ok": {
@@ -1903,9 +1897,13 @@
           "priceCents": {
             "type": "integer",
             "format": "int32",
-            "description": "每份到店应付金额，以人民币分计。",
+            "description": "每份预订价格，以人民币分计。",
             "minimum": 1,
             "maximum": 1000000
+          },
+          "paid": {
+            "type": "boolean",
+            "description": "订单是否已在线支付。"
           }
         }
       },
@@ -2218,7 +2216,7 @@
           },
           "type": {
             "type": "string",
-            "description": "订单状态事件或取餐开始提醒。PICKUP_REMINDER 不改变预订状态。",
+            "description": "订单状态事件或推荐取餐时间提醒。PICKUP_REMINDER 不改变预订状态。",
             "enum": [
               "WAITING",
               "OFFERED",
@@ -2261,7 +2259,7 @@
           },
           "type": {
             "type": "string",
-            "description": "订单状态事件或取餐开始提醒。PICKUP_REMINDER 不改变预订状态。",
+            "description": "订单状态事件或推荐取餐时间提醒。PICKUP_REMINDER 不改变预订状态。",
             "enum": [
               "WAITING",
               "OFFERED",
@@ -2485,7 +2483,6 @@
               "BATCH_CLOSED",
               "ALREADY_PICKED_UP",
               "CODE_INACTIVE",
-              "OUTSIDE_PICKUP_WINDOW",
               "SERVER_ERROR"
             ]
           },

@@ -146,10 +146,12 @@ async function run(){
     await shot(lin,"detail");
     await clickWrite(lin,`batches/${bid}/reserve`,()=>tap(lin,"reserve"));
     await waitVisible(lin,".ticket");
+    assert.match(await lin.locator("#modal").innerText(),/现在可取餐/);
     await lin.locator('#modal [data-action="mine"]').click();
     await waitVisible(lin,".pickup strong");
     const paid=await state(lin),linBooking=paid.bookings.find(b=>b.batchId===bid);
     assert.equal(linBooking.status,"RESERVED");
+    assert.match(await lin.locator(`#record-${bid}`).innerText(),/可取餐/);
     assert.equal(linBooking.paidCents,box.priceCents);
     assert.equal(paid.user.balanceCents,1000-box.priceCents);
     await shot(lin,"reserved");
@@ -163,6 +165,7 @@ async function run(){
     await waitVisible(zhou,".position");
     const queued=await state(zhou),candidate=queued.bookings.find(b=>b.batchId===bid);
     assert.equal(candidate.status,"WAITING");assert.equal(candidate.position,1);
+    assert.equal(candidate.pickupCode,null);
     assert.equal(queued.user.balanceCents,1000);
     await shot(zhou,"waiting");
     await tap(lin,"cancel");
@@ -184,20 +187,18 @@ async function run(){
     await shot(zhou,"agenda-offer");
     await zhou.locator(".agenda [data-action=order]").click();
     await waitVisible(zhou,".countdown");
-    assert.equal((await state(zhou)).bookings[0].status,"OFFERED");
+    const offer=(await state(zhou)).bookings[0];
+    assert.equal(offer.status,"OFFERED");
+    assert.equal(offer.pickupCode,null);
     await shot(zhou,"offered");
     await clickWrite(zhou,`bookings/${candidate.id}/confirm`,()=>tap(zhou,"confirm"));
     await waitVisible(zhou,".pickup strong");
-    assert.equal((await state(zhou)).user.balanceCents,1000-box.priceCents);
+    const confirmed=await state(zhou);
+    assert.equal(confirmed.user.balanceCents,1000-box.priceCents);
     const code=(await zhou.locator(".pickup strong").textContent()).trim();
     assert.match(code,/^[0-9]{8}$/);
-    const bakery=await session();
-    await selectRole(bakery,"bakery",".shop-card");
-    await shot(bakery,"merchant");
-    await tap(bakery,"clock");
-    await clickWrite(bakery,"demo/advance",()=>bakery.locator('[data-action="advance"][data-id="30"]').click());
-    await bakery.waitForFunction(()=>!document.body.classList.contains("busy"));
-    await tap(bakery,"close");
+    // A paid waitlist offer is ready even while the shop is still taking orders.
+    assert.ok(Date.parse(confirmed.now)<Date.parse(box.closeAt));
     await go(zhou,"market",".agenda");
     await zhou.locator(".agenda").filter({hasText:"现在可取餐"}).waitFor({timeout:24000});
     await shot(zhou,"agenda");
@@ -206,15 +207,46 @@ async function run(){
     await tap(zhou,"close");
     await zhou.locator(".agenda [data-action=order]").click();
     await waitVisible(zhou,".deadline.live");
+    assert.equal(Number(await zhou.locator(".deadline.live [data-until]").getAttribute("data-until")),Date.parse(box.pickupEnd));
     assert.equal((await zhou.locator(".pickup strong").textContent()).trim(),code);
+    await shot(zhou,"ready");
+
+    // Redeem another student's paid order immediately, before advancing the demo clock.
+    const cake=open.find(b=>b.title==="草莓奶油切片");
+    await lin.locator(`.box-card [data-action="choose"][data-id="${cake.id}"]`).click();
+    await clickWrite(lin,`batches/${cake.id}/reserve`,()=>tap(lin,"reserve"));
+    await waitVisible(lin,".ticket strong");
+    const cakeCode=await lin.locator(".ticket strong").innerText();
+    assert.match(cakeCode,/^[0-9]{8}$/);
+    const bakery=await session();
+    await selectRole(bakery,"bakery",".shop-card");
+    await shot(bakery,"merchant");
+    await go(bakery,"redeem","#redeem");
+    await bakery.locator('[name="pickupCode"]').fill(cakeCode);
+    await clickWrite(bakery,"pickups/redeem",()=>bakery.locator("#redeem button").click());
+    await waitVisible(bakery,"#redeem-result .hint");
+    await bakery.waitForFunction(()=>!document.body.classList.contains("busy"));
+    assert.ok((await bakery.locator("#redeem-result").innerText()).includes(cake.title));
+    const early=await state(lin),collected=early.bookings.find(b=>b.batchId===cake.id);
+    assert.ok(Date.parse(early.now)<Date.parse(cake.closeAt)&&Date.parse(early.now)<Date.parse(cake.pickupStart));
+    assert.equal(collected.status,"PICKED_UP");
+    assert.equal(collected.pickupCode,null);
+    assert.equal(early.user.balanceCents,1000-cake.priceCents);
+    assert.equal(early.batches.find(b=>b.id===cake.id).available,cake.capacity-1);
+
+    // The suggested time still triggers a reminder for Zhou's outstanding order.
+    await go(bakery,"shop",".shop-card");
+    await tap(bakery,"clock");
+    await clickWrite(bakery,"demo/advance",()=>bakery.locator('[data-action="advance"][data-id="30"]').click());
+    await bakery.waitForFunction(()=>!document.body.classList.contains("busy"));
+    await tap(bakery,"close");
     await zhou.locator(".bell").click();
-    const reminder=zhou.locator(".message").filter({hasText:"取餐已开始"});
+    const reminder=zhou.locator(".message").filter({hasText:"取餐提醒"});
     await reminder.waitFor({timeout:26000});
     assert.equal(await reminder.count(),1);
     assert.ok(!(await reminder.innerText()).includes(code));
     await reminder.locator("[data-action=order]").click();
     await waitVisible(zhou,".deadline.live");
-    await shot(zhou,"ready");
     await go(bakery,"redeem","#redeem");
     await bakery.locator('[name="pickupCode"]').fill(code);
     // Drop just the refresh following a successful redemption. The sale receipt must survive.
@@ -254,7 +286,7 @@ async function run(){
     assert.equal((await state(zhou)).bookings[0].status,"PICKED_UP");
     await admin.reload();await waitVisible(admin,".metrics");
     const latest=await state(admin);
-    assert.equal(latest.stats.pickedUp,1);assert.equal(latest.stats.waitlistPickups,1);
+    assert.equal(latest.stats.pickedUp,2);assert.equal(latest.stats.waitlistPickups,1);
     assert.ok(latest.events.length>=5);
     await shot(admin,"admin");
     await go(admin,"audit",".event-list");
@@ -274,6 +306,13 @@ async function run(){
     await mobile.locator("#search").fill("咖啡与曲奇");
     assert.equal(await mobile.locator(".box-card").count(),1);
     await shot(mobile,"mobile-filter");
+    // A newly registered account has no simulated top-up controls. Use a
+    // separate demo identity for the paid mobile order and its expiry.
+    assert.equal(registered.demo,false);
+    await tap(mobile,"profile");
+    await clickWrite(mobile,"logout",()=>tap(mobile,"logout"));
+    await waitVisible(mobile,"[data-action=switch]");
+    await selectRole(mobile,"chen",".products");
     const blocked=await session(true);
     await selectRole(blocked,"li",".warning");
     await shot(blocked,"cooldown");
@@ -351,7 +390,12 @@ async function run(){
     await tap(bakery,"close");
     await mobile.locator("#dialogTitle").filter({hasText:"逾期未取"}).waitFor({timeout:26000});
     assert.equal(await mobile.locator("#modal .ticket strong").count(),0);
-    assert.equal((await state(mobile)).bookings[0].pickupCode,null);
+    const expired=(await state(mobile)).bookings.find(o=>o.batchId===added.id);
+    assert.equal(expired.status,"NO_SHOW");
+    assert.equal(expired.pickupCode,null);
+    const afterSuggestion=await state(lin);
+    assert.ok(Date.parse(afterSuggestion.now)>=Date.parse(cake.pickupStart));
+    assert.ok(!afterSuggestion.notifications.some(n=>n.bookingId===collected.id&&n.type==="PICKUP_REMINDER"));
     await mobile.locator("#modal [data-action=order]").click();
     await waitVisible(mobile,".line-card:focus");
     await shot(mobile,"mobile-miss");
@@ -368,7 +412,7 @@ async function run(){
     // Only this deliberate duplicate barcode submission may return 409.
     assert.deepEqual(problems,["409 "+base.origin+"/api/pickups/redeem"]);
 
-    console.log("PASS FoodRescue browser checks: scoped batches, top-up, reservation payment, live waitlist and pickup agenda, cancellation refund, confirmation, redemption, audit, registration, mobile layout, cooldown evidence, duplicate rejection, JMS reminder, current and historical order links and batch publishing with allergens.");
+    console.log("PASS FoodRescue browser checks: scoped batches, top-up, reservation payment, live waitlist and pickup agenda, cancellation refund, confirmation, immediate and later redemption, audit, registration, mobile layout, cooldown evidence, duplicate rejection, JMS reminder, current and historical order links and batch publishing with allergens.");
   } finally {
     await browser.close();
   }

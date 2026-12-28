@@ -1,9 +1,9 @@
-import {t,localize,toggleLanguage} from "./i18n.js?v=jiading1";
-import {icon,esc,types,roleLabel,accounts,pic,money,ms,local,md,hm,stamp,today,slot,hint,empty,label,btn,link,title,metrics,rate,s,now,batch,active,own,refundRate,role,home,states,price,block,policy,gallery,noAllergen} from "./helpers.js?v=jiading1";
+import {t,localize,toggleLanguage} from "./i18n.js?v=pickup2";
+import {icon,esc,types,roleLabel,accounts,pic,money,ms,local,md,hm,stamp,today,pickupDeadline,hint,empty,label,btn,link,title,metrics,rate,s,now,batch,active,own,refundRate,role,home,states,price,block,policy,gallery,noAllergen} from "./helpers.js?v=pickup2";
 
-import {toolbar,views,choices} from "./views.js?v=jiading1";
-import * as M from "./modals.js?v=jiading1";
-import {evidenceBody,phase,pickupPass} from "./tasks.js?v=jiading1";
+import {toolbar,views,choices} from "./views.js?v=pickup2";
+import * as M from "./modals.js?v=pickup2";
+import {evidenceBody,phase,pickupPass} from "./tasks.js?v=pickup2";
 
 const $=id=>document.getElementById(id);
 const dialog=$("dialog"),main=$("main");
@@ -326,7 +326,7 @@ const handlers={
  reload(){if(!s.data)return init();return refresh(true).then(()=>{show();toast(t("已刷新","Refreshed"))})},
  reserve(id){return request(id,"reserve")},
  waitlist(id){return request(id,"waitlist")},
- confirm(id){return post(`bookings/${id}/confirm`,{},()=>{show();toast(t("已确认递补，请查看取餐码","Offer accepted. Your pickup code is ready."))})},
+ confirm(id){return post(`bookings/${id}/confirm`,{},()=>{show();toast(localize("递补已确认，现在即可凭码取餐。"))})},
  cancel(id){
    const o=s.data.bookings.find(o=>String(o.id)===id);
    if(!o)return;
@@ -334,7 +334,7 @@ const handlers={
    const render=()=>{
      const b=batch(o.batchId),current=b&&own(b);
      if(!current||current.status!==o.status||phase(current,b)==="SETTLING"||now()>=ms(current.cancelUntil||b.closeAt))return null;
-     return M.shell(name+t("？","?"),`<p>${esc(localize(b.title))}</p><p>${t("操作后将释放名额或移除排位，无法撤销。","This will release your spot. You can’t undo this. ")}${current.paidCents==null?"":refundRate(b)?`¥${money(Math.floor(current.paidCents*refundRate(b)/100))}${t(` 将退回钱包（${refundRate(b)}%）。`,` will be refunded to your wallet (${refundRate(b)}%).`)}`:t("取餐已开始，现在取消不退款，但不计入未取餐次数。","Pickup has started. You won’t get a refund, but cancelling won’t count as a missed pickup.")}</p><div class="row end gap-top">${btn(t("保留","Keep"),"close","ghost pop")}${btn(t("确认"+name,"Confirm"),"cancelYes","solid danger pop bright",id)}</div>`);
+     return M.shell(name+t("？","?"),`<p>${esc(localize(b.title))}</p><p>${t("操作后将释放名额或移除排位，无法撤销。","This will release your spot. You can’t undo this. ")}${current.paidCents==null?"":refundRate(b)?`¥${money(Math.floor(current.paidCents*refundRate(b)/100))}${t(` 将退回钱包（${refundRate(b)}%）。`,` will be refunded to your wallet (${refundRate(b)}%).`)}`:t("已到推荐取餐时间。现在取消不退款，也不计入未取餐次数。","The suggested pickup time has passed. You won’t get a refund, but cancelling won’t count as a missed pickup.")}</p><div class="row end gap-top">${btn(t("保留","Keep"),"close","ghost pop")}${btn(t("确认"+name,"Confirm"),"cancelYes","solid danger pop bright",id)}</div>`);
    };
    if(render())modal(render(),render);
  },
@@ -500,12 +500,12 @@ document.addEventListener("submit",async e=>{
   body.openAt=data.openAt===undefined?old.openAt:!data.openAt?null:old?.openAt&&data.openAt===local(old.openAt)?old.openAt:new Date(data.openAt+":00+08:00").toISOString();
   if(body.openAt&&ms(body.openAt)>=ms(body.closeAt))return problem(t("开始预订时间须早于预订截止时间。","Bookings must open before the cutoff."));
   if(body.priceCents>body.originalPriceCents)return problem(t("余餐价不能超过原价。","The deal price cannot exceed the original price."));
-  if(!(now()<ms(body.closeAt)&&ms(body.closeAt)<=ms(body.pickupStart)&&ms(body.pickupStart)<ms(body.pickupEnd)))return problem(t("请确认截止时间晚于当前时间，且不晚于开始取餐时间。取餐结束须晚于开始。","The cutoff must be in the future and no later than pickup starts. Pickup must end after it starts."));
+  if(!(now()<ms(body.closeAt)&&ms(body.closeAt)<=ms(body.pickupStart)&&ms(body.pickupStart)<ms(body.pickupEnd)))return problem(localize("预订截止时间须晚于现在，推荐取餐时间不得早于预订截止时间，取餐截止时间须晚于推荐取餐时间"));
   const send=()=>post(old?`batches/${old.id}/${f.id}`:"batches",body,()=>{if(f.id==="edit"){backToShop();toast(t("修改已保存","Changes saved"))}else{s.shopAll=true;route("shop");toast(old?t("已重新上架","Batch relisted"):t("发布成功，学生已可以预订","Published. Students can now book this batch."))}});
   const running=f.id==="relist"&&s.data.batches.find(b=>b.title===body.title&&!b.withdrawnAt&&ms(b.pickupEnd)>now());
   if(running){
    pendingRelist=send;
-   return modal(M.shell(t("同名餐品仍在进行中","An active batch has the same name"),`<p>${esc(localize(running.title))} · ${t("预订截止","Cutoff")} ${stamp(running.closeAt)} · ${t("取餐","Pickup")} ${slot(running,now())}</p><p>${t("确定要再上架一份吗？","List another batch anyway?")}</p><div class="row end gap-top">${btn(t("取消","Cancel"),"close","ghost pop")}${btn(t("仍要上架","List anyway"),"relistYes","solid pop")}</div>`));
+   return modal(M.shell(t("同名餐品仍在进行中","An active batch has the same name"),`<p>${esc(localize(running.title))} · ${t("预订截止","Cutoff")} ${stamp(running.closeAt)} · ${t("取餐截止","Pickup ends")} ${pickupDeadline(running)}</p><p>${t("确定要再上架一份吗？","List another batch anyway?")}</p><div class="row end gap-top">${btn(t("取消","Cancel"),"close","ghost pop")}${btn(t("仍要上架","List anyway"),"relistYes","solid pop")}</div>`));
   }
   return await send();
  }

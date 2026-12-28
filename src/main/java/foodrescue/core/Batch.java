@@ -20,6 +20,7 @@ public class Batch {
     public int capacity;
     public Instant openAt;
     @Column(nullable=false) public Instant closeAt;
+    /** Suggested pickup time, used for reminders and the partial refund cutoff. */
     @Column(nullable=false) public Instant pickupStart;
     @Column(nullable=false) public Instant pickupEnd;
     public Instant withdrawnAt;

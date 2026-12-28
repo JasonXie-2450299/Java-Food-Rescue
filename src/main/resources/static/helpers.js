@@ -1,4 +1,4 @@
-import {t,labels,isEnglish} from "./i18n.js?v=jiading1";
+import {t,labels,isEnglish} from "./i18n.js?v=pickup2";
 
 const paths={
   all:"M4 3h5a1 1 0 011 1v5a1 1 0 01-1 1H4a1 1 0 01-1-1V4a1 1 0 011-1Zm11 0h5a1 1 0 011 1v5a1 1 0 01-1 1h-5a1 1 0 01-1-1V4a1 1 0 011-1ZM4 14h5a1 1 0 011 1v5a1 1 0 01-1 1H4a1 1 0 01-1-1v-5a1 1 0 011-1Zm11 0h5a1 1 0 011 1v5a1 1 0 01-1 1h-5a1 1 0 01-1-1v-5a1 1 0 011-1Z",
@@ -64,7 +64,7 @@ const hm=v=>local(v).slice(11,16);
 const stamp=v=>md(v)+" "+hm(v);
 const exact=v=>stamp(v)+":"+String(new Date(v).getUTCSeconds()).padStart(2,"0");
 const today=(v,now)=>local(v).slice(0,10)===local(now).slice(0,10);
-const slot=(b,now)=>`${today(b.pickupStart,now)?t("今日","Today"):md(b.pickupStart)} ${hm(b.pickupStart)}–${today(b.pickupStart,b.pickupEnd)?"":md(b.pickupEnd)+" "}${hm(b.pickupEnd)}`;
+const pickupDeadline=b=>`${today(b.pickupEnd,now())?t("今日","Today"):md(b.pickupEnd)} ${hm(b.pickupEnd)}`;
 const hint=(text,cls="")=>`<div class="hint ${cls}">${icon("info")}<div>${text}</div></div>`;
 const empty=(title,text="",action="")=>`<div class="empty"><div>${icon("bag",30)}</div><h3>${esc(title)}</h3><p>${esc(text)}</p>${action}</div>`;
 const label=(text,cls="")=>`<span class="label ${cls}">${esc(text)}</span>`;
@@ -144,4 +144,4 @@ function gallery(selected="bread",disabled=false){
  return `<div class="cards">${Object.entries(types).map(([k,v],index)=>`<label><input type="radio" name="category" value="${k}" ${k===selected?"checked":""} ${disabled?"disabled":""} required><span><img alt="" src="${pic(k)}">${v}</span></label>`).join("")}</div>`;
 }
 
-export {icon,esc,types,roleLabel,accounts,pic,money,ms,local,md,hm,stamp,exact,today,slot,hint,empty,label,btn,link,title,metrics,rate,s,now,batch,active,own,refundRate,role,home,states,price,block,policy,gallery,allergenPicker,noAllergen,allergenTags};
+export {icon,esc,types,roleLabel,accounts,pic,money,ms,local,md,hm,stamp,exact,today,pickupDeadline,hint,empty,label,btn,link,title,metrics,rate,s,now,batch,active,own,refundRate,role,home,states,price,block,policy,gallery,allergenPicker,noAllergen,allergenTags};

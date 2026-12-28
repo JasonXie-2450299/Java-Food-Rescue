@@ -243,21 +243,21 @@ class BookingEngineTest {
     }
 
     @Test
-    void onlyTheIssuingStoreCanRedeemAnActiveCodeOnceWithinTheWindow() {
+    void issuingStoreCanRedeemImmediatelyWithoutReleasingStockOrChargingTwice() {
         long batchId = standardBatch(north);
         engine.reserve(a, batchId);
         Booking cancelled = row(a, batchId);
         engine.cancel(a, cancelled.id);
         engine.reserve(b, batchId);
         Booking active = row(b, batchId);
-        reject(409, "OUTSIDE_PICKUP_WINDOW", () -> engine.redeem(baker, active.pickupCode));
-        clock.now = T.plusSeconds(1200);
-        clock.now = T.plusSeconds(1800);
         reject(409, "CODE_INACTIVE", () -> engine.redeem(baker, cancelled.pickupCode));
         reject(403, "WRONG_STORE", () -> engine.redeem(barista, active.pickupCode));
         reject(403, "FORBIDDEN", () -> engine.redeem(b, active.pickupCode));
-        engine.redeem(baker, active.pickupCode);
+        assertTrue(engine.redeem(baker, active.pickupCode).paid());
         reject(409, "ALREADY_PICKED_UP", () -> engine.redeem(baker, active.pickupCode));
+        reject(409, "SOLD_OUT", () -> engine.reserve(c, batchId));
+        reject(409, "CANNOT_CANCEL", () -> engine.cancel(b, active.id));
+        assertEquals(100_000 - 690, em.find(Account.class, b).balanceCents);
         assertEquals(clock.now, row(b, batchId).pickupAt);
         assertEquals("PICKED_UP", row(b, batchId).status);
         assertEquals(1L, events("PICKED_UP"));
@@ -265,6 +265,35 @@ class BookingEngineTest {
             assertFalse(detail.contains(active.pickupCode));
             assertFalse(detail.contains(cancelled.pickupCode));
         }
+    }
+
+    @Test
+    void waitlistedStudentCanCollectAsSoonAsPaymentIsConfirmed() {
+        long batchId = standardBatch(north);
+        engine.reserve(a, batchId);
+        engine.waitlist(b, batchId);
+        assertNull(row(b, batchId).pickupCode);
+        engine.cancel(a, row(a, batchId).id);
+        Booking offered = row(b, batchId);
+        assertNull(offered.pickupCode);
+        clock.now = T.plusSeconds(60);
+        engine.confirm(b, offered.id);
+        assertTrue(engine.redeem(baker, row(b, batchId).pickupCode).paid());
+        assertEquals(clock.now, row(b, batchId).pickupAt);
+        assertEquals(100_000 - 690, em.find(Account.class, b).balanceCents);
+    }
+
+    @Test
+    void collectionRemainsOpenAfterBookingClosesAndUntilThePickupDeadline() {
+        long atClose = standardBatch(north);
+        long atEnd = standardBatch(north);
+        engine.reserve(a, atClose);
+        engine.reserve(a, atEnd);
+        clock.now = T.plusSeconds(1200);
+        engine.redeem(baker, row(a, atClose).pickupCode);
+        clock.now = T.plusSeconds(3600).minusMillis(1);
+        engine.redeem(baker, row(a, atEnd).pickupCode);
+        assertEquals(2L, events("PICKED_UP"));
     }
 
     @Test

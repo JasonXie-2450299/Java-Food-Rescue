@@ -149,7 +149,7 @@ public class BookingEngine {
         if (previous == null) em.persist(row);
         if (!joinQueue) round.charge(row, batch);
         round.log(row, joinQueue ? "已加入候补，排队序号为 " + row.queueNo + "。"
-                : "预订成功，请在取餐时段到店领取。");
+                : "预订成功，现在即可凭码取餐。");
     }
 
     public void cancel(long userId, long bookingId) {
@@ -303,7 +303,7 @@ public class BookingEngine {
         round.requireFunds(userId, batch.priceCents);
         row.pickupCode = newPickupCode();
         round.charge(row, batch);
-        round.transition(row, RESERVED, null, "递补已确认，请在取餐时段到店领取。");
+        round.transition(row, RESERVED, null, "递补已确认，现在即可凭码取餐。");
     }
 
     public record Receipt(boolean ok, String title, int priceCents, boolean paid) {}
@@ -325,11 +325,10 @@ public class BookingEngine {
         if (PICKED_UP.equals(row.status)) {
             throw conflict("ALREADY_PICKED_UP", "该订单已领取，不能重复核销。");
         }
+        // A confirmed order is collectible immediately. begin() settles expired
+        // reservations at pickupEnd, even if the scheduled sweep has not run.
         if (!RESERVED.equals(row.status)) {
             throw conflict("CODE_INACTIVE", "取餐码已失效。");
-        }
-        if (round.now.isBefore(batch.pickupStart) || !round.now.isBefore(batch.pickupEnd)) {
-            throw conflict("OUTSIDE_PICKUP_WINDOW", "当前不在取餐时段内。");
         }
         // Keep the unique code on the historical row. It can never identify a later order.
         int changed = em.createQuery("""
@@ -576,7 +575,7 @@ public class BookingEngine {
                     record(student, row.id, "REFUND", batch.title, row.refundedCents);
                     refund = row.refundedCents;
                 } else {
-                    detail += "取餐已开始，本次不退款，不计入未取餐次数。";
+                    detail += "已到推荐取餐时间，本次不退款，不计入未取餐次数。";
                 }
             }
             row.status = status;

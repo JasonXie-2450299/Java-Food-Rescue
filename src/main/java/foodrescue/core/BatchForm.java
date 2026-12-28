@@ -24,7 +24,7 @@ public record BatchForm(
         if (priceCents>originalPriceCents)
             throw new RuleViolation(400,"INVALID_PRICE","预订价不能高于原价");
         if (!now.isBefore(closeAt) || closeAt.isAfter(pickupStart) || !pickupStart.isBefore(pickupEnd))
-            throw new RuleViolation(400,"INVALID_WINDOW","截止时间须晚于现在，且不得晚于取餐开始时间，取餐结束须晚于开始时间");
+            throw new RuleViolation(400,"INVALID_WINDOW","预订截止时间须晚于现在，推荐取餐时间不得早于预订截止时间，取餐截止时间须晚于推荐取餐时间");
         if (openAt!=null && !openAt.isBefore(closeAt))
             throw new RuleViolation(400,"INVALID_WINDOW","开始预订时间须早于预订截止时间");
         Batch b=new Batch();

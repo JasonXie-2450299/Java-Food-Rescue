@@ -1,6 +1,6 @@
-import {icon,esc,types,roleLabel,accounts,pic,money,ms,md,hm,stamp,slot,hint,label,btn,s,now,active,own,role,states,price,block,policy,allergenTags} from "./helpers.js?v=jiading1";
-import {phase,phaseNames} from "./tasks.js?v=jiading1";
-import {t,localize} from "./i18n.js?v=jiading1";
+import {icon,esc,types,roleLabel,accounts,pic,money,ms,md,hm,stamp,pickupDeadline,hint,label,btn,s,now,active,own,role,states,price,block,policy,allergenTags} from "./helpers.js?v=pickup2";
+import {phase,phaseNames} from "./tasks.js?v=pickup2";
+import {t,localize} from "./i18n.js?v=pickup2";
 
 const dataText=value=>esc(localize(value));
 const shell=(heading,body,photo="")=>`${photo}<div class="dialog-body"><h2 id="dialogTitle">${esc(heading)}</h2><button class="x" aria-label="${t("关闭","Close")}" data-action="close">${icon("close",21)}</button>${body}</div>`;
@@ -25,12 +25,12 @@ function info(){
  return shell(t("预订与取餐指南","Ordering and pickup"),`<ol class="guide">
  <li><h3>${t("预订与支付","Ordering and payment")}</h3><p>${t("每个批次限订一份。确认餐品和过敏原后再预订，费用从钱包扣除。","You can reserve one portion per batch. Check the meal and allergens before confirming. Payment comes from your wallet.")}</p></li>
  <li><h3>${t("售罄可以候补","Joining a waitlist")}</h3><p>${t("有人取消后，名额按顺序递补。收到邀请后须在 5 分钟内且在截单前确认并支付，超时将顺延给下一位。","If a meal sells out, join the waitlist. When someone cancels, the next person in line gets an offer. Confirm and pay within 5 minutes and before orders close, or the spot goes to the next person.")}</p></li>
- <li><h3>${t("按时到店取餐","Picking up on time")}</h3><p>${t("取餐开始时会收到站内提醒。请按订单时段到店，在「我的预订」出示取餐码。未读提醒不会延长取餐时间。","We’ll send an in-app reminder when pickup starts. Visit the store during your pickup window and show your code from My orders. The window ends on time even if the reminder is unread.")}</p></li>
+ <li><h3>${t("确认后即可取餐","Pick up after confirmation")}</h3><p>${t("预订或递补确认后即可到店，在「我的预订」出示取餐码。无需等到推荐时间。届时若还没取餐，你会收到站内提醒。请在取餐截止前领取。","Once you confirm a booking or accept an offer, you can show your code from My orders and collect your meal right away. If you haven’t picked up by the suggested time, we’ll remind you in the app. Collect before the pickup deadline.")}</p></li>
  <li><h3>${t("取消与退款","Cancellations and refunds")}</h3><dl class="refunds">
  <div><dt>${t("截单前取消","Before orders close")}</dt><dd>${t("全额退款","Full refund")}</dd></div>
- <div><dt>${t("截单后、取餐开始前取消","After orders close, before pickup starts")}</dt><dd>${t("退款 50%","50% refund")}</dd></div>
- <div><dt>${t("取餐开始后取消","After pickup starts")}</dt><dd>${t("不退款","No refund")}</dd></div>
- </dl><p>${t("取餐结束前 15 分钟起不可取消。商家下架时全额退款。","Cancellations close 15 minutes before pickup ends. If the store withdraws the meal, you get a full refund.")}</p></li>
+ <div><dt>${t("截单后、推荐取餐时间前取消","After orders close, before the suggested pickup time")}</dt><dd>${t("退款 50%","50% refund")}</dd></div>
+ <div><dt>${t("自推荐取餐时间起取消","From the suggested pickup time")}</dt><dd>${t("不退款","No refund")}</dd></div>
+ </dl><p>${t("已领取的订单不能取消。未领取订单的取消截止时间为截单时间与取餐截止前 15 分钟中较晚的一个。商家下架时，未领取的订单全额退款。","You can cancel an uncollected order until the later of the booking cutoff and 15 minutes before pickup ends. If the shop withdraws the batch, it refunds uncollected orders in full.")}</p></li>
  <li><h3>${t("未取餐记录","Missed pickups")}</h3><p>${t(`近 ${windowDays} 天内，跨店累计 ${limit} 笔预订未按时领取，从第 ${limit} 笔取餐截止起暂停预订和候补 ${cooldownDays} 天。系统会释放候补名额，已确认的订单仍可领取。已取消和未确认的候补不计入，冷却期不延长，期满后重新计次。`,
  `If you miss ${limit} pickups across stores within ${windowDays} days, orders and waitlists pause for ${cooldownDays} days from the last missed pickup deadline. You lose your waitlist spots but can still collect confirmed orders. Cancellations and unconfirmed offers do not count. Further missed pickups do not extend the pause. Your count resets when the pause ends.`)}</p></li></ol>${btn(t("知道了","Got it"),"close","solid full")}`);
 }
@@ -51,7 +51,7 @@ function details(b,credited=false){
  if(student){
    if(ended)info=hint(`${t("该批次已结束参与，不能再次预订或候补。","You can no longer order or join the waitlist for this batch.")}<br>${t("订单","Order")} #${booked.id} · ${states[booked.status]}${booked.reason?" · "+dataText(booked.reason):""}`);
    else if(block())info=policy();
-   else if(booked)info=hint(`${t("当前状态","Status")} · ${states[booked.status]}`);
+   else if(booked)info=hint(`${t("当前状态","Status")} · ${phaseNames[phase(booked,b)]}`);
    else if(closed)info=hint(b.withdrawnAt?t("这份餐品已下架。","The store has withdrawn this meal."):upcoming?t(`${stamp(b.openAt)} 开放预订。`,`Orders open ${stamp(b.openAt)}.`):t("该批次已截止预订。","Orders have closed for this batch."));
    else if(short){
      const balance=money(s.data.user.balanceCents),gap=money(b.priceCents-s.data.user.balanceCents);
@@ -66,9 +66,11 @@ function details(b,credited=false){
  }
  return shell(localize(b.title),`<p>${dataText(b.storeName)} · ${types[b.category]||t("余餐","Meal")}</p><p class="description">${dataText(b.description)}</p>
  <dl class="details"><dt>${icon("pin")}${t("取餐地点","Location")}</dt><dd>${dataText(b.location)}</dd>
- <dt>${icon("clock")}${t("取餐时间","Pickup")}</dt><dd>${slot(b,now())}</dd>
  <dt>${icon("bag")}${t("预订截止","Order by")}</dt><dd>${stamp(b.closeAt)}</dd>
+ <dt>${icon("clock")}${t("取餐截止","Pick up by")}</dt><dd>${pickupDeadline(b)}</dd>
+ <dt>${icon("bell")}${t("推荐取餐时间","Suggested pickup")}</dt><dd>${stamp(b.pickupStart)}</dd>
  <dt>${icon("info")}${t("过敏原","Allergens")}</dt><dd>${allergenTags(b.allergens)}</dd></dl>
+ ${student&&!booked&&!closed&&!block()?`<p>${t("确认付款后即可凭码领取，无需等到推荐时间。","Pick up with your code as soon as you pay, even before the suggested time.")}</p>`:""}
  ${credited&&!booked?`<p class="wallet-success" role="status">${t("充值成功，尚未支付餐费。","Top-up complete. You still need to pay for your meal.")}</p>`:""}
  ${info}
  <div class="dialog-actions">${price(b)}${action}</div>`, `<figure class="dish-photo"><img class="cover" src="${pic(b.category,b.title)}" alt=""><figcaption>${s.data.demo?t("课程演示 · 餐品、图片、价格和库存均为示例","Class demo · Sample meal, photo, price and stock"):t("图片为品类示意，实际餐品以门店为准","Sample photo. Actual meal may vary.")}</figcaption></figure>`);
@@ -78,14 +80,14 @@ function receipt(b){
  if(!o)return shell(t("申请已提交","Request submitted"),btn(t("查看我的预订","My orders"),"mine","solid full"));
  const status=phase(o,b);
  const meal=`<p>${dataText(b.title)} · ${dataText(b.storeName)}</p>`;
- if(!["WAITING","RESERVED","READY"].includes(status)){
+ if(!["WAITING","READY"].includes(status)){
    return shell(phaseNames[status],meal+btn(t("查看订单","View order"),"order","solid full",o.id));
  }
  const waiting=o.status==="WAITING";
  const paid=o.paidCents!=null?`<p class="paid-note">${icon("tick",16)} ${t("已支付","Paid")} ¥${money(o.paidCents)}</p>`:"";
  const ticket=waiting
    ?`<span>${t("当前排位","Waitlist position")}</span><strong>${t(`第 ${esc(o.position)} 位`,`#${esc(o.position)}`)}</strong><p>${t("请关注消息，收到资格后及时确认。","Watch your messages and confirm promptly if you get an offer.")}</p>`
-   :`<span>${t("取餐码","Pickup code")}</span><strong>${esc(o.pickupCode)}</strong><p>${slot(b,now())} · ${dataText(b.location)}</p>${paid}`;
+   :`<span>${t("取餐码","Pickup code")}</span><strong>${esc(o.pickupCode)}</strong><p>${t("现在可取餐 · 截止","Pick up now · Collect by")} ${pickupDeadline(b)}<br>${dataText(b.location)}</p>${paid}`;
  return shell(waiting?t("已加入候补","On the waitlist"):t("预订成功","Order confirmed"),`${meal}<div class="ticket">${ticket}</div><div class="row end gap-top">${btn(t("继续浏览","Browse"),"close","ghost")}${btn(t("我的预订","My orders"),"mine","solid")}</div>`);
 }
 function profile(){

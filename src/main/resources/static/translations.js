@@ -74,7 +74,7 @@ const messages = {
   "记录已存在，请刷新后确认": "This record already exists. Refresh to check it.",
   "服务未能完成操作，请刷新重试": "The request failed. Refresh and try again.",
   "预订价不能高于原价": "The booking price cannot exceed the original price.",
-  "截止时间须晚于现在，且不得晚于取餐开始时间，取餐结束须晚于开始时间": "Bookings must close after now and by the start of pickup. Pickup must end after it starts.",
+  "预订截止时间须晚于现在，推荐取餐时间不得早于预订截止时间，取餐截止时间须晚于推荐取餐时间": "Set a future booking cutoff. The suggested pickup time must be at or after the cutoff and before the pickup deadline.",
   "开始预订时间须早于预订截止时间": "Bookings must open before they close.",
   "单次充值金额为 ¥1 至 ¥500。": "Each top-up must be between ¥1 and ¥500.",
   "钱包余额最多为 ¥2000。": "Your wallet can hold up to ¥2,000.",
@@ -118,9 +118,12 @@ const messages = {
   "递补确认超时": "Offer deadline passed",
   "预订成功，请在取餐时段到店领取。": "Booking confirmed. Collect your order during the pickup window.",
   "递补已确认，请在取餐时段到店领取。": "Waitlist offer accepted. Collect your order during the pickup window.",
+  "预订成功，现在即可凭码取餐。": "Booking confirmed. Show your code to collect now.",
+  "递补已确认，现在即可凭码取餐。": "Offer accepted. Show your code to collect now.",
   "已到店领取，取餐码已核销。": "Pickup complete. The code has been used.",
   "商家已下架该餐品，你的预订或候补已取消，不计入未取餐次数。": "The store withdrew this item. Your booking or waitlist entry was canceled. This won't count as a missed pickup.",
-  "已取消预订。取餐已开始，本次不退款，不计入未取餐次数。": "Booking canceled. Pickup had already started, so no refund is due. This won't count as a missed pickup."
+  "已取消预订。取餐已开始，本次不退款，不计入未取餐次数。": "Booking canceled. Pickup had already started, so no refund is due. This won't count as a missed pickup.",
+  "已取消预订。已到推荐取餐时间，本次不退款，不计入未取餐次数。": "Booking canceled at or after the suggested pickup time. No refund is due. This won't count as a missed pickup."
 };
 
 // Match complete server templates only. Keep the recorded Beijing times,
@@ -133,6 +136,7 @@ const templates = [
   [/^候补资格已失效，原因是(未取餐冷却限制|预订已截止|递补确认超时)。$/, reason => `Waitlist entry expired. ${messages[reason]}.`],
   [/^已为你保留一份，请在 ([\d-]+ [\d:]+) 前确认。$/, time => `A portion is on hold for you. Confirm by ${time} (Beijing time).`],
   [/^取餐已开始，请在北京时间 ([\d-]+ [\d:]+) 前到(.+)出示取餐码领取。$/, (time, store) => `Pickup is open. Show your code at ${demoText(store)} by ${time} (Beijing time).`],
+  [/^已到推荐取餐时间，请在北京时间 ([\d-]+ [\d:]+) 前到(.+)出示取餐码领取。$/, (time, store) => `It’s the suggested pickup time. Show your code at ${demoText(store)} before ${time} (Beijing time).`],
   [/^取餐时段已结束，未按时领取。本轮累计未取餐 (\d+) 次，无法到店时请提前取消。$/, count => `You've missed ${count} ${count==="1"?"pickup":"pickups"} this round. Please cancel in advance if you can't make it.`],
   [/^取餐时段已结束，未按时领取。本轮恢复申请时间为 ([\d-]+ [\d:]+)。$/, time => `You missed the pickup window. You can book again at ${time} (Beijing time).`],
   [/^多次未取餐，暂停新申请。恢复时间为 ([\d-]+ [\d:]+)。$/, time => `Bookings are paused after repeated missed pickups. You can book again at ${time} (Beijing time).`]

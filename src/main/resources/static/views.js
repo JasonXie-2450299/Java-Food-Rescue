@@ -1,7 +1,7 @@
-import {t,localize,translateEnglish} from "./i18n.js?v=jiading1";
-import {icon,esc,types,englishTypes,chineseTypes,pic,money,ms,local,md,hm,stamp,slot,hint,empty,label,btn,link,title,metrics,rate,s,now,batch,active,own,refundRate,role,states,price,block,policy,gallery,allergenPicker,allergenTags} from "./helpers.js?v=jiading1";
+import {t,localize,translateEnglish} from "./i18n.js?v=pickup2";
+import {icon,esc,types,englishTypes,chineseTypes,pic,money,ms,local,md,hm,stamp,pickupDeadline,hint,empty,label,btn,link,title,metrics,rate,s,now,batch,active,own,refundRate,role,states,price,block,policy,gallery,allergenPicker,allergenTags} from "./helpers.js?v=pickup2";
 
-import {agenda,currentOrders,messageRow,phase,phaseNames} from "./tasks.js?v=jiading1";
+import {agenda,currentOrders,messageRow,phase,phaseNames} from "./tasks.js?v=pickup2";
 
 const display=value=>esc(localize(value));
 
@@ -35,7 +35,7 @@ function toolbar(){
 const upcoming=b=>!!b.openAt&&ms(b.openAt)>now();
 function boxCard(b){
  const mine=own(b), booked=mine?.status==="CANCELLED"?undefined:mine, ended=booked&&!active(booked);
- const badge=ended?t("已结束","Ended"):booked?states[booked.status]:b.available?
+ const badge=ended?t("已结束","Ended"):booked?phaseNames[phase(booked,b)]:b.available?
    t(`剩余 ${b.available} 份`,`${b.available} left`):
    t("已售完","Sold out")+(b.waiting?t(` · ${b.waiting} 人候补`,` · ${b.waiting} waiting`):"");
  const action=ended?t("历史详情","Past order"):booked?t("查看预订","View order"):block()?t("查看详情","Details"):b.available?t("立即预订","Book now"):t("加入候补","Join waitlist");
@@ -45,7 +45,7 @@ function boxCard(b){
  <div class="dish-heading"><div><h3><button data-action="detail" data-id="${b.id}">${display(b.title)}</button></h3>
  <p class="store">${icon("shop",16)}${display(b.storeName)}</p></div>${price(b)}</div>
  ${allergenTags(b.allergens,true)}
- <div class="card-bottom"><div class="pickup-time"><span>${icon("clock",14)}${t("取餐时段","Pickup time")}</span><b>${slot(b,now())}</b></div>${btn(action+icon("arrow",16),ended?"past":booked?"order":"choose",b.available&&!booked&&!block()?"solid compact":"soft compact",booked&&!ended?booked.id:b.id)}</div>
+ <div class="card-bottom"><div class="pickup-time"><span>${icon("clock",14)}${t("取餐截止","Pick up by")}</span><b>${pickupDeadline(b)}</b></div>${btn(action+icon("arrow",16),ended?"past":booked?"order":"choose",b.available&&!booked&&!block()?"solid compact":"soft compact",booked&&!ended?booked.id:b.id)}</div>
  </div></article>`;
 }
 // Search both names so a language change never hides a matching listing.
@@ -58,7 +58,7 @@ function choices(all=openListings()){
  const list=all.filter(b=>(!s.storeId||String(b.storeId)===s.storeId)&&(s.category==="all"||b.category===s.category)&&(!s.fast||b.available>0)&&(!query||matches(b)));
  if(s.order==="price")list.sort((x,y)=>x.priceCents-y.priceCents);
  if(s.order==="close")list.sort((x,y)=>ms(x.closeAt)-ms(y.closeAt));
- if(s.order==="pickup")list.sort((x,y)=>ms(x.pickupStart)-ms(y.pickupStart));
+ if(s.order==="pickup")list.sort((x,y)=>ms(x.pickupEnd)-ms(y.pickupEnd));
  const filtered=!!(s.q||s.storeId||s.category!=="all"||s.fast||s.order!=="default");
  return {n:list.length,canReset:filtered&&list.length>0,content:list.length?`<div class="products">${list.map(boxCard).join("")}</div>`:
  all.length?empty(t("没有符合条件的余餐","No matching meals"),t("换个关键词，或清除筛选后再试。","Try a different search or clear your filters."),btn(t("清除筛选","Clear filters"),"clear","soft")):empty(t("当前没有开放预订的余餐","No meals available yet"),t("新批次发布后会出现在这里。","Check back when new meals are listed."),btn(t("刷新列表","Refresh"),"reload","soft"))};
@@ -78,7 +78,7 @@ function market(){
  <label class="search">${icon("search",17)}<input type="search" id="search" placeholder="${t("搜索餐品、店铺或地点","Find a meal")}" aria-label="${t("搜索餐品、店铺或地点","Search food, shop or location")}" value="${esc(s.q)}" aria-keyshortcuts="/"><kbd aria-hidden="true">/</kbd></label>
  <label class="sort store-filter">${icon("shop",16)}<select id="storeFilter" aria-label="${t("筛选门店","Filter by shop")}">
  <option value="">${t("全部门店","All shops")}</option>${[...stores].map(([id,name])=>`<option value="${esc(id)}" ${s.storeId===id?"selected":""}>${display(name)}</option>`).join("")}</select>${icon("down",16)}</label>
- <label class="sort">${icon("sort",16)}<select aria-label="${t("排序","Sort")}" id="sort">${[["default",t("默认排序","Default")],["price",t("价格从低到高","Lowest price")],["close",t("即将截止","Closing soon")],["pickup",t("最早取餐","First pickup")]].map(([k,v])=>`<option value="${k}" ${s.order===k?"selected":""}>${v}</option>`).join("")}</select>${icon("down",16)}</label>
+ <label class="sort">${icon("sort",16)}<select aria-label="${t("排序","Sort")}" id="sort">${[["default",t("默认排序","Default")],["price",t("价格从低到高","Lowest price")],["close",t("即将截止","Closing soon")],["pickup",t("取餐截止","Pick up by")]].map(([k,v])=>`<option value="${k}" ${s.order===k?"selected":""}>${v}</option>`).join("")}</select>${icon("down",16)}</label>
  </div>
  <div class="tabs categories" role="group" aria-label="${t("餐品分类","Categories")}">${Object.entries({all:t("全部","All"),...types}).map(([k,v])=>`<button data-action="cat" data-id="${k}" aria-pressed="${s.category===k}">${icon(k,17)}${v}</button>`).join("")}</div>
  <label class="only"><input type="checkbox" id="available" ${s.fast?"checked":""}>${t("仅看有余量","In stock")}</label></div>
@@ -86,26 +86,35 @@ function market(){
 }
 function bookingRow(o){
  const b=batch(o.batchId);if(!b)return "";
- const status=phase(o,b),ready=status==="READY",reserved=ready||status==="RESERVED",offered=status==="OFFERED";
+ const status=phase(o,b),ready=status==="READY",offered=status==="OFFERED";
  const detail=status==="SETTLING"?`<span class="muted">${t("时限已过，正在同步结果","Time’s up. Updating status…")}</span>`:
- reserved?`<button type="button" class="pickup" data-action="ticket" data-id="${o.id}"><span>${icon("scan",16)} ${t("放大取餐码","Show pickup code")}</span><strong>${esc(o.pickupCode)}</strong></button>`:
+ ready?`<button type="button" class="pickup" data-action="ticket" data-id="${o.id}"><span>${icon("scan",16)} ${t("放大取餐码","Show pickup code")}</span><strong>${esc(o.pickupCode)}</strong></button>`:
  offered?`<div class="countdown">${t("请在","Confirm within")} <b data-until="${ms(o.offerUntil)}">--:--</b>${t(" 内确认","")}</div>`:
  o.status==="WAITING"?`<strong class="position">${t(`当前排在第 ${esc(o.position)} 位`,`Waitlist position #${esc(o.position)}`)}</strong>`:
  o.reason?`<p class="muted">${display(o.reason)}</p>`:"";
  const paymentAction=s.data.user.balanceCents<b.priceCents
    ? btn(s.data.demo?t("余额不足，去充值","Top up to pay"):t("查看钱包","View wallet"),"offerWallet","solid compact",o.id)
    : btn(t("确认并支付","Confirm & pay"),"confirm","solid compact",o.id);
- const cancel=active(o)&&ms(reserved||ready?o.cancelUntil:b.closeAt)>now()&&status!=="SETTLING"?btn(reserved?t("取消预订","Cancel order"):offered?t("放弃资格","Decline"):t("退出候补","Leave waitlist"),"cancel","ghost compact cancel-order",o.id):"";
- const timeNote=ready?`<span class="deadline live">${t("取餐剩余","Time left")} <b data-until="${ms(b.pickupEnd)}"></b></span>`:
-   reserved?`<span class="deadline">${!cancel?t("请按时领取","Pick up on time"):refundRate(b)===100?t(`${stamp(b.closeAt)} 前取消全额退款`,`Full refund if canceled before ${stamp(b.closeAt)}`):refundRate(b)===50?t(`${stamp(b.pickupStart)} 前取消退款 50%`,`50% refund if canceled before ${stamp(b.pickupStart)}`):t("现在取消不退款","No refund if canceled now")}</span>`:"";
+ const cancel=active(o)&&status!=="SETTLING"&&ms(ready?o.cancelUntil:b.closeAt)>now()?btn(ready?t("取消预订","Cancel order"):offered?t("放弃资格","Decline"):t("退出候补","Leave waitlist"),"cancel","ghost compact cancel-order",o.id):"";
+ const timeNote=ready?`<span class="deadline live">${t("取餐剩余","Time left")} <b data-until="${ms(b.pickupEnd)}"></b></span>`:"";
+ const refund=ready&&cancel&&o.paidCents!=null?refundNote(o,b):"";
  return `<article class="line-card" id="record-${b.id}" tabindex="-1">
  <img class="thumb" src="${pic(b.category,b.title)}" alt="">
  <div class="line-info"><div class="row">${label(phaseNames[status],active(o)?offered?"orange":"green":"")}<span class="muted">${display(b.storeName)}</span></div>
  <h3><button data-action="detail" data-id="${b.id}">${display(b.title)} ${icon("arrow",15)}</button></h3>
- <p class="sub">${icon("clock",16)}${slot(b,now())}</p>
+ <p class="sub">${icon("clock",16)}${t("取餐截止","Pick up by")} ${pickupDeadline(b)}</p>
  <p class="sub">${icon("pin",16)}${display(b.location)}</p>
- <p class="sub">${t("订单","Order")} #${o.id} · ${payment(o,b)}</p></div>
+ <p class="sub">${t("订单","Order")} #${o.id} · ${payment(o,b)}</p>${refund?`<p class="sub">${refund}</p>`:""}</div>
  <div class="line-right">${detail}${timeNote}<div class="row">${cancel}${offered&&!block()?paymentAction:""}</div></div></article>`;
+}
+function refundNote(o,b){
+ const rate=refundRate(b);
+ if(rate===100)return t(`${stamp(b.closeAt)} 前取消全额退款`,`Full refund if canceled before ${stamp(b.closeAt)}`);
+ if(rate===50){
+   const until=stamp(Math.min(ms(o.cancelUntil),ms(b.pickupStart)));
+   return t(`${until} 前取消退款 50%`,`50% refund if canceled before ${until}`);
+ }
+ return t("现在取消不退款","No refund if canceled now");
 }
 function payment(o,b){
  if(o.paidCents!=null)return `${t("已支付","Paid")} ¥${money(o.paidCents)}${o.refundedCents==null?"":o.refundedCents?` · ${t("已退款","Refunded")} ¥${money(o.refundedCents)}`:t(" · 未退款"," · No refund")}`;
@@ -115,7 +124,7 @@ function payment(o,b){
 function mine(){
  const current=currentOrders().map(task=>task.o),past=s.data.bookings.filter(o=>!active(o));
  const view=s.history?past:current;
- return title(t("我的预订","My orders"),t("到店后请向商家出示取餐码，完成核销。","Show your pickup code to the shop staff when you arrive."),link(t("浏览余餐","Browse meals"),"market","soft"))+policy()+
+ return title(t("我的预订","My orders"),t("确认后即可取餐，请在截止前向店员出示取餐码。","Collect as soon as your order is confirmed. Show your code before the pickup deadline."),link(t("浏览余餐","Browse meals"),"market","soft"))+policy()+
  `<div class="tabs gap">${btn(`${t("进行中","Active")} ${current.length}`,"current",!s.history?"chosen":"")}${btn(`${t("历史记录","History")} ${past.length}`,"history",s.history?"chosen":"")}</div>`+
  (view.length?view.map(bookingRow).join(""):empty(s.history?t("暂无历史订单","No past orders"):t("暂无进行中的预订","No active orders"),t("预订、候补和取餐进度都能在这里查看。","Your bookings, waitlist positions and pickups will appear here."),link(t("去看看余餐","Browse meals"),"market","solid")));
 }
@@ -160,7 +169,7 @@ function shop(){
 metrics([[t("累计发布","Listed"),published,t("份","")],[t("待核销","Due"),tot("reserved"),t("份","")],[t("候补中","Waiting"),tot("waiting"),t("人","")],[t("已领取","Picked up"),tot("pickedUp"),t("份","")]])+
  `<div class="list-tools"><div class="tabs gap">${btn(t("全部批次","All"),"shopAll",s.shopAll?"chosen":"")}${btn(t("进行中","Active"),"shopOpen",!s.shopAll&&!s.ended?"chosen":"")}${btn(t("已结束","Ended"),"shopEnded",!s.shopAll&&s.ended?"chosen":"")}</div><div class="bulk">${bulk}</div></div>`+
  (visible.length?visible.map(b=>`<article class="line-card shop-card ${ms(b.pickupEnd)<=now()?"ended":b.withdrawnAt?"withdrawn":ms(b.closeAt)<=now()?"closed":upcoming(b)?"upcoming":"open"}">${s.selecting&&removable(b)?`<input type="checkbox" class="pick" data-pick="${b.id}" aria-label="${t("选择","Select")} ${display(b.title)}" ${s.picked.has(b.id)?"checked":""}>`:""}<img class="thumb" src="${pic(b.category,b.title)}" alt="">
- <div class="line-info"><div class="row">${ms(b.pickupEnd)<=now()?label(t("已结束","Ended")):b.withdrawnAt?label(t("已下架","Withdrawn"),"amber"):ms(b.closeAt)<=now()?label(t("已截单","Closed"),"blue"):upcoming(b)?label(t("未开售","Scheduled"),"purple"):label(t("开放预订","Open"),"green")}<span class="muted">¥${money(b.priceCents)} · ${t(`共 ${b.capacity} 份`,`${b.capacity} total`)}</span></div><h3><button data-action="detail" data-id="${b.id}">${display(b.title)} ${icon("arrow",15)}</button></h3>${upcoming(b)?`<p class="sub">${t("开售","Opens")} ${stamp(b.openAt)}</p>`:""}<p class="sub">${t("截止","Closes")} ${stamp(b.closeAt)}</p><p class="sub">${t("取餐","Pickup")} ${slot(b,now())}</p>${s.selecting?"":`<div class="row gap-top">${rank(b)<2||(b.withdrawnAt&&!b.relisted&&ms(b.pickupEnd)>now())?btn(t("编辑","Edit"),"edit","ghost compact",b.id):""}${ms(b.pickupEnd)<=now()?btn(t("再次上架","Relist"),"edit","ghost compact",b.id):""}${rank(b)<3?btn(t("下架","Withdraw"),"withdraw","ghost compact withdraw",b.id):btn(t("删除","Delete"),"remove","ghost compact remove",b.id)}</div>`}</div>
+ <div class="line-info"><div class="row">${ms(b.pickupEnd)<=now()?label(t("已结束","Ended")):b.withdrawnAt?label(t("已下架","Withdrawn"),"amber"):ms(b.closeAt)<=now()?label(t("已截单","Closed"),"blue"):upcoming(b)?label(t("未开售","Scheduled"),"purple"):label(t("开放预订","Open"),"green")}<span class="muted">¥${money(b.priceCents)} · ${t(`共 ${b.capacity} 份`,`${b.capacity} total`)}</span></div><h3><button data-action="detail" data-id="${b.id}">${display(b.title)} ${icon("arrow",15)}</button></h3>${upcoming(b)?`<p class="sub">${t("开售","Opens")} ${stamp(b.openAt)}</p>`:""}<p class="sub">${t("预订截止","Orders close")} ${stamp(b.closeAt)}</p><p class="sub">${t("取餐截止","Pickup ends")} ${pickupDeadline(b)}</p>${s.selecting?"":`<div class="row gap-top">${rank(b)<2||(b.withdrawnAt&&!b.relisted&&ms(b.pickupEnd)>now())?btn(t("编辑","Edit"),"edit","ghost compact",b.id):""}${ms(b.pickupEnd)<=now()?btn(t("再次上架","Relist"),"edit","ghost compact",b.id):""}${rank(b)<3?btn(t("下架","Withdraw"),"withdraw","ghost compact withdraw",b.id):btn(t("删除","Delete"),"remove","ghost compact remove",b.id)}</div>`}</div>
  <div class="numbers">${[[t("可订","Left"),b.available],[t("候补","Waitlist"),b.waiting],[t("待确认","Offers"),b.offered],[t("已订","Booked"),b.reserved],[t("领取","Picked up"),b.pickedUp],[t("未取","Missed"),b.noShow]].map(([k,v])=>`<div><b>${v}</b>${k}</div>`).join("")}</div>
  </article>`).join(""):empty(t("暂无批次","No batches yet"),t("发布后即可接受学生预订。","Publish a batch to start taking orders."),link(t("发布余餐","Publish"),"publish","solid")));
 }
@@ -181,7 +190,8 @@ function batchForm(b){
  <label>${t("余餐价（元）","Sale price (¥)")}<input type="number" name="price" min=".01" step=".01" max="10000" required ${value(b&&b.priceCents/100)} ${off}></label></div>
  <h2>${t("预订与取餐时间","Booking and pickup times")}</h2>
  <label>${t("开始预订（留空则立即开售）","Booking opens (leave blank to open now)")}<input name="openAt" type="datetime-local" value="${b?.openAt&&!ended?local(b.openAt):""}" ${off}></label>
- <div class="columns">${field("closeAt",t("预订截止","Booking closes"),20)}${field("pickupStart",t("开始取餐","Pickup starts"),30)}${field("pickupEnd",t("结束取餐","Pickup ends"),60)}</div>
+ <div class="columns">${field("closeAt",t("预订截止","Booking closes"),20)}${field("pickupStart",t("推荐取餐时间","Suggested pickup"),30)}${field("pickupEnd",t("取餐截止","Pickup ends"),60)}</div>
+ <p class="muted">${t("学生确认预订后即可取餐。推荐时间用于发送取餐提醒，届时起取消不退款。","Students can collect immediately after confirmation. At the suggested time, we send pickup reminders and refunds stop.")}</p>
  <div class="row end">${b?btn(t("返回批次","Back to batches"),"back","ghost"):link(t("返回批次","Back to batches"),"shop","ghost")}<button class="btn solid">${relist?t("确认上架","Relist"):b?t("保存修改","Save changes"):t("确认发布","Publish")}</button></div></form>`;
 }
 function publish(){return batchForm()}
@@ -190,7 +200,7 @@ function edit(){
  return b&&!b.hidden&&(ms(b.pickupEnd)<=now()||!b.relisted&&ms(b.withdrawnAt?b.pickupEnd:b.closeAt)>now())?batchForm(b):empty(t("该批次无法编辑","Editing unavailable"),t("只有开放预订、已下架或已结束的批次可以编辑。","You can edit open, withdrawn or ended batches."),link(t("返回批次","Back to batches"),"shop","solid"));
 }
 function redeem(){
- return title(t("取餐核销","Pickup verification"),localize(s.data.user.storeName))+`<div class="panel redeem"><div class="seal">${icon("scan",32)}</div><h2>${t("核对到店取餐码","Check pickup code")}</h2><p>${t("核对学生订单后再确认核销，在线订单无需另行收款。","Check the student’s order before confirming pickup. Do not charge again for online payments.")}</p><form class="form" id="redeem"><input aria-label="${t("8 位取餐码","8-digit pickup code")}" name="pickupCode" autocomplete="off" inputmode="numeric" placeholder="${t("8 位取餐码","8-digit pickup code")}" required pattern="[0-9]{8}" minlength="8" maxlength="8"><button class="btn solid">${t("确认核销","Confirm pickup")}</button></form><div id="redeem-result" aria-live="polite"></div></div>`;
+ return title(t("取餐核销","Pickup verification"),localize(s.data.user.storeName))+`<div class="panel redeem"><div class="seal">${icon("scan",32)}</div><h2>${t("核对到店取餐码","Check pickup code")}</h2><p>${t("订单确认后即可核销，取餐截止后失效。已在线支付的订单无需另行收款。","Verify a confirmed order anytime before its pickup deadline. Do not charge again for online payments.")}</p><form class="form" id="redeem"><input aria-label="${t("8 位取餐码","8-digit pickup code")}" name="pickupCode" autocomplete="off" inputmode="numeric" placeholder="${t("8 位取餐码","8-digit pickup code")}" required pattern="[0-9]{8}" minlength="8" maxlength="8"><button class="btn solid">${t("确认核销","Confirm pickup")}</button></form><div id="redeem-result" aria-live="polite"></div></div>`;
 }
 function admin(){
  const a=s.data.stats;

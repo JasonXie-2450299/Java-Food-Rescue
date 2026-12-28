@@ -37,7 +37,7 @@ public class PickupReminders {
                                   where e.bookingId = b.id and e.type = :type)
                 """, Object[].class).setParameter("now", now).setParameter("type", TYPE).getResultList();
         for (Object[] row : due) {
-            String text = "【%s】取餐已开始，请在北京时间 %s 前到%s出示取餐码领取。"
+            String text = "【%s】已到推荐取餐时间，请在北京时间 %s 前到%s出示取餐码领取。"
                     .formatted(row[1], DEADLINE.format((Instant) row[2]), row[3]);
             events.record((Booking) row[0], TYPE, text, now);
         }
